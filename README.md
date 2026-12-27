@@ -1,1 +1,68 @@
+<p align="center">
+  <img src="src-tauri/icons/128x128@2x.png" width="128" alt="stelaro icon">
+</p>
+
 # stelaro
+
+A desktop app for managing Kubernetes clusters from your kubeconfig. Built with [Tauri 2](https://v2.tauri.app/) (Rust) and React.
+
+## Features
+
+- **Read-only by default** — new cluster tabs open read-only. The Rust backend, not the UI, refuses operations that change a read-only cluster.
+- **Several clusters at once** — one tab per connection, with marks to tell them apart, search across every open cluster, and workload comparison between clusters.
+- **Resources** — list, filter, search and edit any kind, including custom resources. Usage, rollout progress and the reason a pod or workload is not ready are shown next to it.
+- **Cluster map** — a map of workloads that shows which pods can reach each other under their NetworkPolicies, and traces the route from a Service, Ingress or URL to a pod.
+- **Pods** — follow and search logs, open terminals, forward ports, transfer files, evict, resize or isolate.
+- **Argo CD, Flux and Helm** — application and sync status, where a Flux chain is stuck, and Helm releases.
+- **Operation Log** — every request the app sends to the Kubernetes API, as it happens.
+
+See the [documentation](#documentation) for what each part does.
+
+## Install
+
+stelaro is released for macOS 13.3 or later, as a universal app for Apple silicon and Intel.
+
+1. Download the `.dmg` from the [latest release](https://github.com/kunonon/stelaro/releases/latest).
+2. Open it and drag **stelaro** to **Applications**.
+3. Allow the first launch. The app is not notarized by Apple, so macOS blocks it once: try to open it, then go to **System Settings → Privacy & Security** and click **Open Anyway**.
+
+Windows and Linux builds are not published. The code is written to be cross-platform, and development happens on Linux in a container, but only macOS is released.
+
+## Documentation
+
+| Page                                                     | Contents                                                                            |
+| -------------------------------------------------------- | ----------------------------------------------------------------------------------- |
+| [Connecting to clusters](docs/clusters.md)               | kubeconfig, authentication, launching from a terminal, reconnecting, the MCP server |
+| [Navigation](docs/navigation.md)                         | Tabs, history, keyboard shortcuts, zoom                                             |
+| [Resource list](docs/resource-list.md)                   | Columns, usage, automatic refresh, bulk operations                                  |
+| [Search](docs/search.md)                                 | Query syntax, searching every open cluster                                          |
+| [Cluster map](docs/cluster-map.md)                       | Status, reachability, Argo CD, published hosts, Helm releases                       |
+| [Detail pane](docs/detail-pane.md)                       | Diagnosis, related resources, route tracing, permissions                            |
+| [Changing resources](docs/changing-resources.md)         | Editing manifests, creating, scaling, deleting, draining                            |
+| [Logs and terminals](docs/logs-and-terminals.md)         | Following and searching logs, shells, debug containers, temporary pods              |
+| [Pod operations](docs/pod-operations.md)                 | Deleting, evicting, resizing, port forwarding, file transfer                        |
+| [Operation Log and notifications](docs/operation-log.md) | What was sent to the cluster, missing permissions, notifications                    |
+| [Settings](docs/settings.md)                             | The settings file, read-only mode, checking for updates                             |
+| [Development](docs/development.md)                       | Running the app, code structure, changing the settings format                       |
+| [Releasing](docs/releasing.md)                           | Branches, CI, how a release is made                                                 |
+
+## Development
+
+Development happens in a container; the host needs only Docker.
+
+```sh
+make up      # start the app and a development Kubernetes cluster (k3s)
+make url     # print the URL that shows the app's screen in a browser
+make check   # lint, type check, tests, and the Rust checks
+make down    # stop everything
+```
+
+The first `make up` takes about 10 minutes because it builds the Rust side. To run the app on your own screen instead, use `make host`; it needs Node.js, pnpm and Rust. See [Development](docs/development.md).
+
+## Contributing
+
+Issues and pull requests are welcome, in English. Branch from `develop`, make sure `make check` passes, and open the pull request against `develop` with a [Conventional Commits](https://www.conventionalcommits.org/) title (`feat: ...`, `fix: ...`): the prefix decides where the change appears in the release notes.
+
+## License
+
+[MIT](LICENSE)
