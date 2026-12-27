@@ -1,0 +1,43 @@
+# Routine version updates (grouped weekly PRs), on top of the security alerts
+# GitHub raises by default. The github-actions ecosystem also keeps the
+# SHA-pinned actions in .github/workflows/ current (Dependabot updates the SHA
+# and the trailing version comment together, and regenerates the matching
+# .github/workflows/actions.lock entries in the same PR).
+#
+# `cooldown` makes Dependabot wait a week after a release before proposing it,
+# so a compromised release that gets pulled quickly never lands in a lockfile.
+# Security updates ignore the cooldown.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      actions:
+        patterns:
+          - "*"
+
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      npm-dependencies:
+        patterns:
+          - "*"
+
+  - package-ecosystem: cargo
+    directory: /src-tauri
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      cargo-dependencies:
+        patterns:
+          - "*"
