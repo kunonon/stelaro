@@ -1,0 +1,53 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "stelaro",
+  "identifier": "io.github.kunonon.stelaro",
+  "build": {
+    "beforeDevCommand": "node scripts/prune-target.mjs && pnpm dev",
+    "devUrl": "http://localhost:1420",
+    "beforeBuildCommand": "node scripts/prune-target.mjs && pnpm build",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "windows": [
+      {
+        "title": "stelaro",
+        "width": 1280,
+        "height": 800,
+        "minWidth": 960,
+        "minHeight": 600,
+        "visible": false,
+        "backgroundThrottling": "throttle"
+      }
+    ],
+    "security": {
+      "csp": {
+        "default-src": "'self'",
+        "connect-src": "'self' ipc: http://ipc.localhost",
+        "img-src": "'self' data:",
+        "font-src": "'self' data:",
+        "style-src": "'self' 'unsafe-inline'"
+      }
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": "all",
+    "publisher": "kunonon",
+    "copyright": "Copyright 2026 kunonon",
+    "category": "DeveloperTool",
+    "shortDescription": "A desktop app for managing Kubernetes clusters",
+    "longDescription": "stelaro is a desktop app for managing Kubernetes clusters from your kubeconfig. It lists, searches and edits resources, draws a map of workloads that shows which pods can reach each other under their NetworkPolicies, and shows Argo CD applications. For pods, it follows logs, opens terminals, forwards ports and transfers files. New tabs open read-only, and the Operation Log shows the requests the app sends to the Kubernetes API.",
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico"
+    ],
+    "macOS": {
+      "minimumSystemVersion": "13.3",
+      "signingIdentity": "-"
+    }
+  }
+}

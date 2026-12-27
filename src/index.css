@@ -1,0 +1,275 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+@import "@fontsource-variable/geist";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --font-heading: var(--font-sans);
+  --font-sans: "Geist Variable", sans-serif;
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-field: var(--field);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-warning: var(--warning);
+  --color-success: var(--success);
+  --color-flow-out: var(--flow-out);
+  --color-flow-in: var(--flow-in);
+  --color-pending: var(--pending);
+  --color-starting: var(--starting);
+  --color-terminating: var(--terminating);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-hover: var(--hover);
+  --color-selected: var(--selected);
+  --color-selected-hover: var(--selected-hover);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --color-foreground: var(--foreground);
+  --color-background: var(--background);
+  --color-match: var(--match);
+  --color-match-foreground: var(--match-foreground);
+  --color-match-line: var(--match-line);
+  --color-mark-teal: var(--mark-teal);
+  --color-mark-blue: var(--mark-blue);
+  --color-mark-violet: var(--mark-violet);
+  --color-mark-pink: var(--mark-pink);
+  --color-mark-slate: var(--mark-slate);
+  --color-mark-foreground: var(--mark-foreground);
+  --color-ansi-0: var(--ansi-0);
+  --color-ansi-1: var(--ansi-1);
+  --color-ansi-2: var(--ansi-2);
+  --color-ansi-3: var(--ansi-3);
+  --color-ansi-4: var(--ansi-4);
+  --color-ansi-5: var(--ansi-5);
+  --color-ansi-6: var(--ansi-6);
+  --color-ansi-7: var(--ansi-7);
+  --color-ansi-8: var(--ansi-8);
+  --color-ansi-9: var(--ansi-9);
+  --color-ansi-10: var(--ansi-10);
+  --color-ansi-11: var(--ansi-11);
+  --color-ansi-12: var(--ansi-12);
+  --color-ansi-13: var(--ansi-13);
+  --color-ansi-14: var(--ansi-14);
+  --color-ansi-15: var(--ansi-15);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+@theme {
+  /* The default line height, as a ratio to font size (1 / 0.75 and so on), does not divide evenly
+     and leaves fractions. Accumulated, element positions get fractions, and the color of rows
+     passing behind shows as a 1px line above scrolling table headers. Set the same height with
+     evenly dividing values. */
+  --text-xs--line-height: 1rem;
+  --text-sm--line-height: 1.25rem;
+  /* Dots flow along the map's traffic lines in the line direction. One cycle moves by the dot
+     spacing (the element's --flow-gap). */
+  --animate-flow: flow 0.8s linear infinite;
+  @keyframes flow {
+    to {
+      stroke-dashoffset: calc(var(--flow-gap, 16px) * -1);
+    }
+  }
+  /* Softly tints a list row whose Status changed once to the after-change color (the element's
+     --row-flash) and back. Omit start and end, so it tints from and back to the row's background.
+     To restart on consecutive changes, give the same animation two names and alternate. */
+  --animate-row-flash-odd: row-flash-odd 1.6s ease-out;
+  --animate-row-flash-even: row-flash-even 1.6s ease-out;
+  @keyframes row-flash-odd {
+    20% {
+      background-color: var(--row-flash);
+    }
+  }
+  @keyframes row-flash-even {
+    20% {
+      background-color: var(--row-flash);
+    }
+  }
+}
+
+:root {
+  /* Match native controls (select options, scrollbars) to the color scheme too. */
+  color-scheme: light;
+  --background: oklch(1 0 0);
+  --foreground: oklch(0.145 0 0);
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.145 0 0);
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.145 0 0);
+  --primary: oklch(0.205 0 0);
+  --primary-foreground: oklch(0.985 0 0);
+  --secondary: oklch(0.97 0 0);
+  --secondary-foreground: oklch(0.205 0 0);
+  --muted: oklch(0.97 0 0);
+  --muted-foreground: oklch(0.5 0 0);
+  --accent: oklch(0.97 0 0);
+  --accent-foreground: oklch(0.205 0 0);
+  /* The background on hover (also keyboard focus), while selected (pressed or open) and when
+     hovering the selected one. Layered as text color with opacity, so any base background
+     (background, card, popover, bands) works. At least 1.3:1 from any background, and the
+     selected background at least 1.15:1 from the hover one. Text meets 4.5:1. */
+  --hover: oklch(0.145 0 0 / 13%);
+  --selected: oklch(0.145 0 0 / 20%);
+  --selected-hover: oklch(0.145 0 0 / 25%);
+  --destructive: oklch(0.47 0.19 27);
+  /* Color of warning text and marks, rings, borders and bars. As text meets 4.5:1 on background
+     and hover background; a border thinned to 70% still meets 3:1 on white. */
+  --warning: oklch(0.51 0.135 49);
+  /* Color of text and marks for good states (Read-only, usage bars, status dots, read-complete
+     marks). As text meets 4.5:1 on background and on its own 20% background, and 3:1 on the usage
+     bar track. */
+  --success: oklch(0.48 0.1 163);
+  /* Color of map traffic direction (outgoing, incoming) lines, arrows and marks. Meets 3:1 on
+     background, card, selected row, failed row and hover background. */
+  --flow-out: oklch(0.59 0.125 237);
+  --flow-in: oklch(0.6 0.23 293);
+  /* Severity colors of Pod list Status (waiting, starting, terminating). As text meets 4.5:1 on
+     the background. Waiting and starting also meet 4.5:1 on the row background (own 15%, 25% on
+     hover). */
+  --pending: oklch(0.47 0.12 50);
+  --starting: oklch(0.47 0.09 85);
+  --terminating: oklch(0.46 0.2 305);
+  --border: oklch(0.922 0 0);
+  --input: oklch(0.65 0 0);
+  /* Input field fill is used only in dark. Unused in light but defined so it is not undefined. */
+  --field: transparent;
+  --ring: oklch(0.53 0 0);
+  --radius: 0.625rem;
+  /* Log terminal colors (16 ANSI colors). 0-7 standard, 8-15 bright. Small text, so 4.5:1 against
+     the background. White text is unreadable on white, so white (7, 15) is dark gray. */
+  --ansi-0: oklch(0.3 0 0);
+  --ansi-1: oklch(0.5 0.19 27);
+  --ansi-2: oklch(0.5 0.15 145);
+  --ansi-3: oklch(0.5 0.1 85);
+  --ansi-4: oklch(0.5 0.17 262);
+  --ansi-5: oklch(0.5 0.19 328);
+  --ansi-6: oklch(0.5 0.08 205);
+  --ansi-7: oklch(0.45 0 0);
+  --ansi-8: oklch(0.45 0 0);
+  --ansi-9: oklch(0.53 0.19 27);
+  --ansi-10: oklch(0.53 0.15 145);
+  --ansi-11: oklch(0.53 0.1 85);
+  --ansi-12: oklch(0.53 0.17 262);
+  --ansi-13: oklch(0.53 0.19 328);
+  --ansi-14: oklch(0.53 0.08 205);
+  --ansi-15: oklch(0.38 0 0);
+  /* Log search. match is the matched word's background and text, match-line the current line's
+     background. match-line is a weak hue-only difference so log terminal colors stay readable on
+     the current line. The current line is shown by the border. */
+  --match: oklch(0.83 0.16 85);
+  --match-foreground: oklch(0.205 0 0);
+  --match-line: oklch(0.975 0.035 95);
+  /* Background and text of the label marking a cluster. Hues separate from state colors (green,
+     red, yellow). While Writable, the same color thinned is the connection line band. Text and
+     buttons on the band also meet 4.5:1. */
+  --mark-teal: oklch(0.48 0.08 205);
+  --mark-blue: oklch(0.48 0.16 258);
+  --mark-violet: oklch(0.48 0.2 295);
+  --mark-pink: oklch(0.48 0.18 350);
+  --mark-slate: oklch(0.44 0.03 257);
+  --mark-foreground: oklch(0.985 0 0);
+}
+
+.dark {
+  color-scheme: dark;
+  --background: oklch(0.145 0 0);
+  --foreground: oklch(0.985 0 0);
+  --card: oklch(0.205 0 0);
+  --card-foreground: oklch(0.985 0 0);
+  --popover: oklch(0.205 0 0);
+  --popover-foreground: oklch(0.985 0 0);
+  --primary: oklch(0.922 0 0);
+  --primary-foreground: oklch(0.205 0 0);
+  --secondary: oklch(0.269 0 0);
+  --secondary-foreground: oklch(0.985 0 0);
+  --muted: oklch(0.269 0 0);
+  --muted-foreground: oklch(0.708 0 0);
+  --accent: oklch(0.269 0 0);
+  --accent-foreground: oklch(0.985 0 0);
+  --hover: oklch(0.985 0 0 / 13%);
+  --selected: oklch(0.985 0 0 / 20%);
+  --selected-hover: oklch(0.985 0 0 / 25%);
+  /* Color of dangerous actions and failure. The destructive button, even on the confirmation band
+     (own 10%) over the Sheet popover, meets 4.5:1 for text at rest (10%) and hover (20%), and the
+     hover background is at least 1.3:1 from the band. */
+  --destructive: oklch(0.76 0.14 22.216);
+  --warning: oklch(0.83 0.16 84);
+  --success: oklch(0.76 0.16 163);
+  --flow-out: oklch(0.68 0.14 237);
+  --flow-in: oklch(0.6 0.23 293);
+  --pending: oklch(0.76 0.15 55);
+  --starting: oklch(0.86 0.15 95);
+  --terminating: oklch(0.72 0.16 305);
+  --border: oklch(1 0 0 / 10%);
+  /* Borders of inputs, selects, outline buttons and selected tabs. Meets 3:1 on background, card,
+     popover and muted (tab strip). */
+  --input: oklch(0.556 0 0);
+  /* Fill of inputs and buttons. So brightening the border color (--input) does not brighten the
+     fill, the fill is a separate color. */
+  --field: oklch(1 0 0 / 15%);
+  /* Focused border. To tell it apart from the unfocused border (--input), shift it away from the
+     background, as in light. */
+  --ring: oklch(0.7 0 0);
+  /* Log terminal colors. Black (0, 8) is a gray that does not sink into the background. */
+  --ansi-0: oklch(0.6 0 0);
+  --ansi-1: oklch(0.74 0.15 27);
+  --ansi-2: oklch(0.74 0.15 145);
+  --ansi-3: oklch(0.74 0.13 85);
+  --ansi-4: oklch(0.74 0.13 262);
+  --ansi-5: oklch(0.74 0.19 328);
+  --ansi-6: oklch(0.74 0.1 205);
+  --ansi-7: oklch(0.8 0 0);
+  --ansi-8: oklch(0.7 0 0);
+  --ansi-9: oklch(0.82 0.1 27);
+  --ansi-10: oklch(0.82 0.15 145);
+  --ansi-11: oklch(0.82 0.13 85);
+  --ansi-12: oklch(0.82 0.08 262);
+  --ansi-13: oklch(0.82 0.17 328);
+  --ansi-14: oklch(0.82 0.1 205);
+  --ansi-15: oklch(0.9 0 0);
+  --match: oklch(0.83 0.16 85);
+  --match-foreground: oklch(0.205 0 0);
+  --match-line: oklch(0.2 0.03 85);
+  --mark-teal: oklch(0.82 0.11 205);
+  --mark-blue: oklch(0.78 0.1 258);
+  --mark-violet: oklch(0.78 0.12 295);
+  --mark-pink: oklch(0.78 0.14 350);
+  --mark-slate: oklch(0.8 0.03 257);
+  --mark-foreground: oklch(0.205 0 0);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+  html {
+    @apply font-sans;
+  }
+  /* Use a pointer cursor on pressable controls (Tailwind 4 defaults to the arrow). */
+  button:not(:disabled),
+  select:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  a[href],
+  summary {
+    cursor: pointer;
+  }
+}
