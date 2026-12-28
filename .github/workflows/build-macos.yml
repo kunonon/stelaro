@@ -45,6 +45,7 @@ jobs:
           app="src-tauri/target/universal-apple-darwin/release/bundle/macos/stelaro.app"
           codesign --verify --deep --strict --verbose=2 "$app"
           test "$(lipo -archs "$app/Contents/MacOS/stelaro" | xargs)" = "x86_64 arm64"
+          plutil -extract NSLocalNetworkUsageDescription raw "$app/Contents/Info.plist" >/dev/null
           resources="$app/Contents/Resources"
           test -s "$resources/LICENSE"
           test -s "$resources/COPYRIGHT-rust-library.html"

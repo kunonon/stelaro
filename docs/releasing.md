@@ -51,7 +51,7 @@ Pull requests from forks get a read-only token, so their label has to be added b
 The app is signed ad hoc (`bundle.macOS.signingIdentity` is `-` in `src-tauri/tauri.conf.json`), because Apple silicon does not run unsigned code. It is not signed with a Developer ID and not notarized, which has two effects:
 
 - macOS blocks the first launch until the user allows it under **Privacy & Security**.
-- An ad hoc signature is different for every build, so macOS does not recognize an update as the same app. It may ask again for access to the keychain item that the app keeps.
+- An ad hoc signature is different for every build, so macOS does not recognize an update as the same app. It may ask again for access to the keychain item that the app keeps. For the same reason, the Local Network permission may be asked for again or may not carry over.
 
 With an Apple Developer Program membership, both go away: pass the certificate and the notarization credentials to the build step as described in [Tauri's guide](https://v2.tauri.app/distribute/sign/macos/). The `APPLE_SIGNING_IDENTITY` environment variable takes precedence over the value in `tauri.conf.json`.
 

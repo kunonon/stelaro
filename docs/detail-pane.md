@@ -241,7 +241,7 @@ Entering a URL into "Trace URL…" under the map's "⋯" lists, in order, the In
 - To the entry point, it connects directly from this computer and sends the GET.
 - It shows the status code, the time until the response head arrives and the entry point's certificate. A certificate that this computer does not trust is still read, and the reason it is not trusted is shown.
 - No credentials are attached and redirects are not followed (only the destination is shown). The body is not shown, and the values of cookie and authentication headers, and of headers such as `Location` that can contain a URL query, are "Hidden".
-- If the entry point's address is a name, it is looked up with this computer's DNS and the IP is shown. If it cannot connect, "Not reachable from this computer" is shown. Whether it is reachable from outside the cluster is known only as seen from this computer.
+- If the entry point's address is a name, it is looked up with this computer's DNS and the IP is shown. If it cannot connect, "Not reachable from this computer" is shown. On macOS, an address on your local network also needs the Local Network permission (see [Connecting to clusters](clusters.md#connecting-to-clusters)). Whether it is reachable from outside the cluster is known only as seen from this computer.
 - To the Pod, it uses the same channel as port forwarding and sends plain-text HTTP. It is a GET that changes nothing, so it can also be used in Read-only mode. The receiving application processes it as an ordinary request.
 
 ### Job attempts (Attempts) and Kueue
