@@ -120,9 +120,9 @@ fn plan(now: &Container, from: &RangeFrom) -> Plan {
         // also be lines of the previous run.
         None => Plan {
             previous: readable
-                && now
-                    .started
-                    .is_none_or(|started| from.time < started + SignedDuration::from_secs(1)),
+                && now.started.is_none_or(|started| {
+                    from.time.duration_since(started) < SignedDuration::from_secs(1)
+                }),
             missed: false,
         },
         Some(resume) if resume.run.is_none() || resume.run == now.run => Plan {
@@ -741,6 +741,25 @@ mod tests {
         assert_eq!(
             shown(&read(&restarted_node(), &first("06", 100))),
             ["07.0 b5"]
+        );
+    }
+
+    #[test]
+    fn a_start_time_at_the_upper_limit_still_reads_the_previous_run() {
+        let now = Container {
+            run: Some("b".to_owned()),
+            started: Some(time("9999-12-30T22:00:00Z")),
+            previous: Some("a".to_owned()),
+            state: State::Running,
+            restarts: 1,
+            ends: vec![],
+        };
+        assert_eq!(
+            plan(&now, &first("02", 100)),
+            Plan {
+                previous: true,
+                missed: false
+            }
         );
     }
 

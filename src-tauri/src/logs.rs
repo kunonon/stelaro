@@ -35,6 +35,9 @@ struct Pace {
 /// If nothing at all arrives for this long while reading, treat it as stalled.
 pub(crate) const IDLE: Duration = Duration::from_secs(60);
 
+/// Upper limit on the bytes of the previous run's log that recover keeps.
+const RECOVER_LIMIT: usize = 32 * 1024 * 1024;
+
 const PACE: Pace = Pace {
     idle: IDLE,
     first_delay: Duration::from_secs(1),
@@ -1182,6 +1185,8 @@ fn send_recovered(
 /// return all the lines.
 /// Returns None, meaning unreadable, in the following cases:
 /// - It cannot be opened, fails midway, or stalls
+/// - It is larger than RECOVER_LIMIT. A line can be of any length, so the API's limit on the number
+///   of lines alone does not limit the memory used
 /// - There is a line without a time. When the previous run's log has been cleaned up, the kubelet
 ///   returns a message "unable to retrieve container logs for ..." as the body (confirmed on the
 ///   development cluster). We asked with timestamps, so a line without a time is not a log line.
@@ -1202,13 +1207,19 @@ async fn recover(
     let open = source.open_previous(from);
     let mut chunks = expecting(404, "already gone", open).await.ok()?;
     let mut read = Vec::new();
+    let mut size = 0;
     loop {
         match tokio::time::timeout(pace.idle, chunks.next()).await {
             Err(_) => return None,
             Ok(None) => break,
             Ok(Some(chunk)) => {
                 for line in chunk {
-                    read.push(line.ok()?);
+                    let line = line.ok()?;
+                    size += line.len();
+                    if size > RECOVER_LIMIT {
+                        return None;
+                    }
+                    read.push(line);
                 }
             }
         }
@@ -1228,11 +1239,11 @@ async fn recover(
     // different run's log.
     if let Some(next) = next {
         let anchored = times.iter().any(|time| *time < next);
-        let late = next + SignedDuration::from_secs(1);
-        if times
-            .iter()
-            .any(|time| *time >= late || (*time >= next && !anchored))
-        {
+        // Compare the difference. Adding to a time from the cluster panics near the upper limit.
+        if times.iter().any(|time| {
+            time.duration_since(next) >= SignedDuration::from_secs(1)
+                || (*time >= next && !anchored)
+        }) {
             return None;
         }
     }
@@ -2350,6 +2361,77 @@ mod tests {
                 lines(&[(T5, "b")]),
                 LogEvent::End { error: None },
             ]
+        );
+    }
+
+    #[test]
+    fn a_next_run_start_at_the_upper_limit_still_reads_the_previous_log() {
+        const LIMIT: &str = "9999-12-30T22:00:00Z";
+        const LIMIT_5: &str = "9999-12-30T22:00:00.5Z";
+        let fake = Fake {
+            opens: VecDeque::from([
+                opened(&[&format!("{T1} a")], false),
+                opened(&[&format!("{LIMIT_5} b")], false),
+                // c2's lines.
+                opened(&[&format!("{T3_5} x"), &format!("{T4_5} y")], false),
+                opened(&[&format!("{LIMIT_5} b")], false),
+            ]),
+            containers: VecDeque::from([
+                running("c1", Some(T1)),
+                running("c2", Some(T3)),
+                running_after("c3", LIMIT, "c2"),
+                running_after("c3", LIMIT, "c2"),
+                finished("c3"),
+            ]),
+            ..Default::default()
+        };
+        let (events, _) = run(fake);
+        assert_eq!(
+            events,
+            [
+                lines(&[(T1, "a")]),
+                restarted(T3),
+                lines(&[(T3_5, "x"), (T4_5, "y")]),
+                restarted(LIMIT),
+                lines(&[(LIMIT_5, "b")]),
+                LogEvent::End { error: None },
+            ]
+        );
+    }
+
+    #[test]
+    fn a_previous_log_that_is_too_large_is_reported_as_unreadable() {
+        let long = format!("{T2} {}", "x".repeat(64 * 1024));
+        let fake = Fake {
+            opens: VecDeque::from([
+                Ok(Opened {
+                    lines: vec![
+                        Ok(format!("{T1} a")),
+                        Err(std::io::Error::other("connection reset")),
+                    ],
+                    hang: false,
+                }),
+                // Previous run's log of c1.
+                opened(&vec![long.as_str(); RECOVER_LIMIT / (64 * 1024) + 1], false),
+                opened(&[&format!("{T4} b")], false),
+            ]),
+            containers: VecDeque::from([
+                running("c1", Some(T1)),
+                running_after("c2", T4, "c1"),
+                finished("c2"),
+            ]),
+            ..Default::default()
+        };
+        let (events, _) = run(fake);
+        // Not assert_eq, which would print all the lines on failure.
+        assert!(
+            events
+                == [
+                    lines(&[(T1, "a")]),
+                    restarted_missed(T4),
+                    lines(&[(T4, "b")]),
+                    LogEvent::End { error: None },
+                ]
         );
     }
 

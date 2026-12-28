@@ -48,6 +48,9 @@ const PROGRESS_BYTES: u64 = 256 * 1024;
 const PROGRESS_INTERVAL: Duration = Duration::from_millis(100);
 /// The length of tar's stderr kept as the failure reason. Anything beyond is read and discarded.
 const STDERR_LIMIT: usize = 16 * 1024;
+/// Upper limit on the ls output read by the check for same names. A normal answer is only the paths
+/// passed in the exec URL, which is shorter than 64 KiB.
+const CHECK_LIMIT: usize = 1024 * 1024;
 /// The size read or written at once. kube's exec pipes are made the same size (the default is 1
 /// KiB).
 /// stdout can be read at once up to the size of the arriving frame. stdin is sent split into 4 KiB
@@ -1366,14 +1369,20 @@ pub async fn existing(
         let mut stdout = process.stdout().ok_or("the container has no output")?;
         let stderr = process.stderr();
         let status = process.take_status().ok_or("the status of ls is missing")?;
-        // stdout is proportional to the number of names, so read it all without a limit.
+        // The container decides how much arrives. A cut answer would miss existing names, so fail.
         let reading = async {
             let mut output = Vec::new();
-            stdout
+            (&mut stdout)
+                .take(CHECK_LIMIT as u64 + 1)
                 .read_to_end(&mut output)
                 .await
                 .map_err(|error| error.to_string())?;
-            Ok::<_, String>(output)
+            if output.len() > CHECK_LIMIT {
+                return Err(format!(
+                    "ls in the container printed more than 1 MiB while checking {destination} for items with the same names"
+                ));
+            }
+            Ok(output)
         };
         let (output, _, status) = tokio::try_join!(
             reading,
@@ -1656,6 +1665,37 @@ pub(crate) mod tests {
         });
         let config = kube::Config::new(address.parse().unwrap());
         Api::namespaced(kube::Client::try_from(config).unwrap(), "shop")
+    }
+
+    #[tokio::test]
+    async fn too_much_output_from_the_check_is_an_error_and_never_no_same_name() {
+        use crate::run::tests::serve;
+
+        let address = serve(
+            |_| {
+                // Over the limit, and ls never ends, so reading on would never return.
+                let noise = "noise\n".repeat(CHECK_LIMIT / 3);
+                (format!("{noise}/tmp/a\n").into_bytes(), "", None)
+            },
+            Arc::default(),
+        )
+        .await;
+        let config = kube::Config::new(address.parse().unwrap());
+        let pods = Api::namespaced(kube::Client::try_from(config).unwrap(), "shop");
+        let names = ["a".to_owned()];
+        let checked = existing(&pods, "web", "app", &names, "/tmp");
+        // It fails as soon as the limit is passed, without waiting for ls to end.
+        let checked = tokio::time::timeout(Duration::from_secs(5), checked)
+            .await
+            .unwrap();
+        assert_eq!(
+            checked,
+            Err(
+                "ls in the container printed more than 1 MiB while checking /tmp for items with \
+                 the same names"
+                    .to_owned()
+            )
+        );
     }
 
     #[tokio::test]

@@ -738,7 +738,7 @@ fn pod_usage(mut summary: Value, uids: &[String]) -> Value {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use std::sync::Mutex;
 
     use futures::{SinkExt, StreamExt};
@@ -770,7 +770,7 @@ mod tests {
 
     /// An API server that holds one Pod and answers exec as answer says. Keeps the URLs of received
     /// execs.
-    async fn serve(answer: Answer, requests: Arc<Mutex<Vec<String>>>) -> String {
+    pub(crate) async fn serve(answer: Answer, requests: Arc<Mutex<Vec<String>>>) -> String {
         let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
         let address = format!("http://{}", listener.local_addr().unwrap());
         tokio::spawn(async move {

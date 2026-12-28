@@ -68,6 +68,8 @@ pub(crate) type OutputFn = Arc<dyn Fn(&str) + Send + Sync>;
 /// Length (in characters) of standard error kept for the failure case. The oldest is discarded
 /// first.
 const OUTPUT_LIMIT: usize = 4000;
+/// Upper limit on the standard output that is kept. A normal answer is one ExecCredential.
+const ANSWER_LIMIT: usize = 1024 * 1024;
 /// How long to wait for the rest of the output after the command ends. If an opened browser keeps
 /// holding standard output or standard error, the end never comes. What the command wrote is
 /// already in the pipe when it ends, so it can be read within this time.
@@ -248,12 +250,14 @@ async fn read_output(mut stderr: ChildStderr, output: Arc<std::sync::Mutex<Outpu
 }
 
 /// Reads standard output to the end. After the result has been decided (answer is None), the data
-/// is discarded.
+/// is discarded. What exceeds the limit is discarded too, except one byte that tells it was
+/// exceeded.
 async fn read_answer(mut stdout: ChildStdout, answer: Arc<std::sync::Mutex<Option<Vec<u8>>>>) {
     let mut buffer = [0; 4096];
     while let Ok(read @ 1..) = stdout.read(&mut buffer).await {
         if let Some(answer) = answer.lock().unwrap().as_mut() {
-            answer.extend_from_slice(&buffer[..read]);
+            let room = (ANSWER_LIMIT + 1).saturating_sub(answer.len());
+            answer.extend_from_slice(&buffer[..read.min(room)]);
         }
     }
 }
@@ -377,6 +381,12 @@ pub(crate) async fn run(
                 stderr: tail.into_bytes(),
             }),
         });
+    }
+    if answer.len() > ANSWER_LIMIT {
+        // The output may contain credentials, so it is not put into the failure value.
+        return Err(AuthError::AuthExec(
+            "the command printed more than 1 MiB".to_owned(),
+        ));
     }
     parse(&answer)
 }
@@ -716,6 +726,16 @@ echo '{"status":{"token":"SECRET"}}'"#;
                 "open https://example.com\ncode ABCD\n"
             );
             std::fs::remove_dir_all(directory).unwrap();
+        }
+
+        #[tokio::test]
+        async fn output_over_the_limit_fails_without_showing_it() {
+            let script = r#"echo '{"status":{"token":"SECRET"}}'
+head -c "$1" /dev/zero | tr '\0' ' '"#;
+            let config = shell(script, &ANSWER_LIMIT.to_string());
+            let message = run(&config, None).await.err().unwrap().to_string();
+            assert!(message.contains("more than 1 MiB"), "{message}");
+            assert!(!message.contains("SECRET"), "{message}");
         }
 
         #[tokio::test]
