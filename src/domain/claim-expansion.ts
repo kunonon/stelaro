@@ -41,8 +41,7 @@ export function expansionOf(object: unknown): Expansion {
   const claim = claimOf(object)
   const status = record(record(object).status)
   // Which capacity the stage reports on. Changing the request does not change status immediately,
-  // so.
-  // if it differs from the current request it is regarded as the previous request's report and
+  // so if it differs from the current request it is regarded as the previous request's report and
   // treated as nothing reported yet.
   const allocated = text(record(status.allocatedResources).storage)
   if (allocated && !isSameQuantity(allocated, claim.requested))
@@ -203,8 +202,8 @@ export function expandBlocker(
     : null
 }
 
-// The caveats of the expansion question. template is the sentence when the template is known
-// (templateNote).
+// The caveats of the expansion question. template is the sentence about the StatefulSet template
+// that created the claim, or empty if there is nothing to say about it.
 export const expandNotes = (
   claim: Claim,
   storageClass: Check,

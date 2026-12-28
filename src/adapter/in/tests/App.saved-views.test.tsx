@@ -534,7 +534,7 @@ it("a namespace opened from the field on a rejected list is also remembered once
   })
   const store = fakeSettings()
   await openCluster(fake.api, store.store)
-  // Not inside the search box (entering it reads the Namespace list there).
+  // Do not enter the search box (entering it would read the Namespace list there).
   type("kind=Service ")
   const name = await screen.findByRole("textbox", { name: "Namespace name" })
   fireEvent.change(name, { target: { value: "team-a" } })

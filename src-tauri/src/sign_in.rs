@@ -445,8 +445,8 @@ where
 pub(crate) struct Reused;
 
 /// The outermost layer (outside Recorder). Requests while stopped are not sent, so they are not
-/// kept in the Operation Log either.
-/// (the request that triggered the stop fails inside Recorder and therefore remains).
+/// kept in the Operation Log either (the request that triggered the stop fails inside Recorder and
+/// therefore remains).
 #[derive(Clone)]
 pub(crate) struct Refuse(pub Arc<SignIn>);
 

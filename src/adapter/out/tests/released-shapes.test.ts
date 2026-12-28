@@ -41,7 +41,7 @@ const ADDED_IN_0_6_0 = {
   checkForUpdates: false,
 }
 
-it("reads a body 0.5.0 wrote (window, columns, 3 sources, a tab with no target); seals and marks are unchanged", () => {
+it("reads a body 0.5.0 wrote (window, columns, 3 sources, a tab with no target); fingerprints and seals are unchanged", () => {
   const text = `{
   "schemaVersion": "0.5.0",
   "theme": "light",

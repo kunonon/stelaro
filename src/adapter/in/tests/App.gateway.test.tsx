@@ -215,7 +215,7 @@ it("the HTTPRoute detail can be opened from the Route row on the map", async () 
   await openCluster(api)
   fireEvent.click(button("Cluster Map"))
   const card = await screen.findByRole("group", { name: "Namespace default" })
-  // Healthy Pods alone remain under Problems only.
+  // Even with only healthy Pods, the namespace stays under Problems only.
   fireEvent.click(button("Problems only"))
   await waitFor(() =>
     expect(screen.queryByRole("group", { name: "Namespace infra" })).toBeNull(),

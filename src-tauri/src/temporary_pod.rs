@@ -59,8 +59,8 @@ impl TemporaryPurpose {
     /// Whether to delete the created Pod when stopping for that reason. After switching to
     /// Read-only the rule is to change nothing, with node-shell as the only exception, so that a
     /// Pod that touches the Node is not left in a tab that cannot write. Deletion is limited to
-    /// Pods this connection created and whose uid was received in the response.
-    /// (writable_client is not relaxed; same rule as stopsOnReadOnly in the UI).
+    /// Pods this connection created and whose uid was received in the response (writable_client is
+    /// not relaxed; same rule as stopsOnReadOnly in the UI).
     fn deleted_on(self, reason: StopReason) -> bool {
         reason != StopReason::ReadOnly || self == Self::NodeShell
     }
@@ -71,9 +71,9 @@ impl TemporaryPurpose {
 pub struct TemporaryPodCreation {
     outcome: ChangeOutcome,
     /// The ID of the cleanup registration. Absent although creation succeeded means it became
-    /// Read-only while creating. That Pod remains even after disconnecting.
-    /// (for node-shell, it has already been deleted).
-    /// It is also absent when disconnected, but that Pod has already been deleted.
+    /// Read-only while creating. That Pod remains even after disconnecting (for node-shell, it has
+    /// already been deleted). It is also absent when disconnected, but that Pod has already been
+    /// deleted.
     hold_id: Option<u64>,
 }
 

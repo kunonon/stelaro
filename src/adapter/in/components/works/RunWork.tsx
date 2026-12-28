@@ -166,8 +166,8 @@ export function RunWork({ work }: { work: Work }) {
             autoCapitalize="off"
             className="font-mono"
             disabled={readOnly}
-            // So that it is not removed when started with Enter, it is read-only while running and
-            // keeps focus
+            // So that focus is not lost when started with Enter, the field is read-only while
+            // running and keeps focus
             readOnly={running}
             onChange={(event) => work.onCommandChange(event.target.value)}
           />

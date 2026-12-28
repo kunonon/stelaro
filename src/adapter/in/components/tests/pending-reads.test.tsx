@@ -127,7 +127,7 @@ it.each<[string, string, string, ReactElement]>([
   },
 )
 
-it("even when the IP owner was never found, the same button retries", () => {
+it("even when no search for the IP owner ever succeeded, the same button retries", () => {
   press.mockClear()
   render(
     <IpOwnerTool

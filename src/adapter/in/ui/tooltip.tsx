@@ -57,8 +57,7 @@ function Tooltip({
 }
 
 // One is placed at the root of the screen. Moving to another Tooltip shows it immediately without
-// waiting.
-// (without a Provider, each move waits 300ms).
+// waiting (without a Provider, each move waits 300ms).
 // This removes the restlessness of descriptions appearing and disappearing when going through table
 // cells one by one.
 function TooltipProvider({ children }: { children: React.ReactNode }) {

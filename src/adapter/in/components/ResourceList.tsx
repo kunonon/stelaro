@@ -480,8 +480,8 @@ export function ResourceList({
       text: `Could not refresh ${title}: ${error}${refused ? `. ${NOT_RETRIED}` : ""}`,
     })
   }
-  // While sorting or filtering a list cut off at the limit, sort only within what was read, and
-  // make clear that it is being searched. Also shown when filtering finds nothing. When several
+  // While a list cut off at the limit is sorted or filtered, make clear that sorting and searching
+  // cover only the rows that were read. Also shown when filtering finds nothing. When several
   // namespaces were read, the count does not reveal where it was cut, so always show it.
   if (
     table?.truncated &&
@@ -596,7 +596,7 @@ export function ResourceList({
       : []
 
   // In a list cut off at the limit, show that only what was read was counted. When several
-  // namespaces were read, the cut is not necessarily at the start.
+  // namespaces were read, the rows read are not necessarily the first ones.
   const attentionScope = !table?.truncated
     ? ""
     : limit.cappedIn.length > 0

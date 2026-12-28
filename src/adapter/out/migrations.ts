@@ -111,8 +111,8 @@ export const CURRENT_SCHEMA_VERSION = "0.6.0"
 
 // The version attached when writing. It is also the upper limit of the versions that can be loaded.
 // The running app's version, raised to at least the current shape version. Without raising it,
-// current-shape data gets an old version and.
-// on the next load the steps are applied again to already migrated data.
+// current-shape data gets an old version, and on the next load the steps are applied again to
+// already migrated data.
 export function effectiveSchemaVersion(appVersion: string): string {
   return compareVersions(appVersion, CURRENT_SCHEMA_VERSION) === "older"
     ? CURRENT_SCHEMA_VERSION

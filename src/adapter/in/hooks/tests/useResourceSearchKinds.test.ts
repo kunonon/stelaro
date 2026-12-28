@@ -17,8 +17,8 @@ import {
 } from "@/domain/resource"
 import type { ClusterApi } from "@/port/cluster-api"
 
-// Verifies kind discovery (D-036), kind= short names and unknown kinds (D-037), and the owner of
-// the list's namespace (D-046).
+// Verifies kind discovery, kind= short names and unknown kinds, and the owner of the list's
+// namespace.
 
 afterEach(() => {
   cleanup()
@@ -387,7 +387,7 @@ it("passes the namespace left in the search text to the list together when a kin
   act(() => result.current.search.loadNamespaces())
   await act(async () => undefined)
 
-  // A search that writes the kind in another form also keeps the namespace condition (D-038).
+  // A search that writes the kind in another form also keeps the namespace condition.
   act(() => result.current.search.setText("kind:pod namespace=a"))
   await act(async () => undefined)
   calls.length = 0

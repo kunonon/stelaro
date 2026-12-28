@@ -173,7 +173,7 @@ export function useUpgradeView({
     label: "Upgrade",
     groups: shown?.groups ?? null,
     cordoned: shown?.cordoned ?? [],
-    // The number of replicas before filtering by search.
+    // The number of Nodes before filtering by search.
     total: nodeTable?.rows.length ?? 0,
     // The table used to look up Pod columns (Status and so on).
     podTable: tables?.[0] ?? null,

@@ -85,7 +85,7 @@ describe("comparing three versions", () => {
     ).toEqual(of())
   })
 
-  it("maps both newly created keep both per key only when the user chooses the keys", () => {
+  it("when both sides create a map, keeps both key by key only if the user chooses the keys", () => {
     const base = containers({ name: "web" })
     const probe = (kind: string) =>
       containers({ name: "web", livenessProbe: { [kind]: { port: 80 } } })
@@ -281,7 +281,7 @@ describe("status and controller fields", () => {
     })
   })
 
-  it("keeps your edits and conflicts if the other side changed too (status is written for CRDs lacking it)", () => {
+  it("keeps your edits and conflicts if the other side changed too (status is also written for CRDs without the status subresource)", () => {
     const base = of("7", "1", { phase: "New", seen: 1 })
     const mine = {
       ...of("7", "1", { phase: "Done", seen: 1 }),

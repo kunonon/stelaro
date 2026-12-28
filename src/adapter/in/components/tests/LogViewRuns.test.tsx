@@ -67,7 +67,7 @@ const rangeNote = () =>
     .queryAllByRole("status")
     .find((element) => !element.closest('[role="log"]'))
 
-it("reports a divider where the lines of an intermediate run could not be read with the divider text, without silently skipping it", () => {
+it("does not silently skip an intermediate run whose lines could not be read, but reports it in the divider text", () => {
   const lines = [
     { source: logSource("web-1"), time: T1, text: "before", key: 0 },
     {

@@ -114,9 +114,9 @@ export function cellText(
 }
 
 // The maximum number of characters of header and all row cells per column. Used as the minimum
-// width so that column widths do not waver with the drawn rows.
-// in tables that draw only visible rows, the same width as when all rows are drawn. For
-// screen-added columns and columns absent from the table, the header length.
+// width, so that in tables that draw only visible rows, column widths do not waver with the drawn
+// rows and are the same as when all rows are drawn. For screen-added columns and columns absent
+// from the table, the header length.
 export function columnWidths(
   table: ResourceTable,
   columns: readonly string[],

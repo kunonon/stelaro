@@ -70,8 +70,8 @@ export function useNodeZones(
   }
 }
 
-// Number of Ready per zone shown above a workload's Pod table. null for kinds that show no Pod
-// table and when there are no Pods. line is null with one zone or fewer.
+// Number of Ready Pods per zone shown above a workload's Pod table. null for kinds that show no
+// Pod table and when there are no Pods. line is null with one zone or fewer.
 export function useWorkloadZones(
   {
     api,

@@ -656,7 +656,7 @@ mod tests {
                 download_events,
             )
             .unwrap();
-            notified(&mut sending, "the upload under test").await;
+            notified(&mut sending, "the actual upload").await;
 
             // Characters typed after the expiry, before cleanup, are not sent.
             let (input, mut inputs) = tokio::sync::mpsc::unbounded_channel();

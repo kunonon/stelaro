@@ -238,8 +238,8 @@ export function saveNotes(save: LogSave): Note[] {
     if (save.error)
       fail("save-reveal", `Could not show the folder: ${save.error}`)
     const failed = save.failures.length > 0
-    // A partial save failure is also combined into one notice. Splitting it would occupy 2 and
-    // collapse the follow failure and wait reasons.
+    // A partial save failure is also combined into one notice. Splitting it would take up 2 notices
+    // and collapse the follow failure and wait reasons.
     notes.push({
       id: "save",
       tone: failed ? "failed" : "muted",

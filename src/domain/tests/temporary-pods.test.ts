@@ -35,7 +35,7 @@ it("purposes and delete-or-keep rules match Rust", () => {
   expect(TEMPORARY_PURPOSES.filter(stopsOnReadOnly)).toEqual(["node-shell"])
   expect(temporaryPodRs).toContain("DEADLINE_LIMIT_SECONDS: u64 = 24 * 60 * 60")
   expect(TEMPORARY_POD_LIMIT_SECONDS).toBe(24 * 60 * 60)
-  // When the connection drops, delete for no purpose.
+  // When the connection drops, the Pod is not deleted, whatever its purpose.
   const ways = ["user", "exited", "failed"] as const
   expect(
     TEMPORARY_PURPOSES.map((purpose) => [

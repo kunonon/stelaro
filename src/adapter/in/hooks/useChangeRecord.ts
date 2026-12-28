@@ -9,7 +9,7 @@ import { uidOf } from "@/domain/overview"
 export interface ChangeRecordView {
   // null if not recording
   recording: ChangeRecording | null
-  // Re-read interval (milliseconds). null in read-only-when-asked mode.
+  // Re-read interval (milliseconds). null in the mode that reads only when asked.
   interval: number | null
   // Whether it is gone or was recreated as something else, so comparison cannot continue
   lost: boolean

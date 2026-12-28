@@ -156,8 +156,8 @@ export function useWorkload({
   )
 
   // When the list becomes stale, re-read without waiting for the interval. Only once while the same
-  // reason lasts, and not while stopped after a rejection.
-  // (for a user who cannot read ReplicaSets, the revision of every Pod stays unknown).
+  // reason lasts, and not while stopped after a rejection (because for a user who cannot read
+  // ReplicaSets, the revision of every Pod stays unknown).
   const asked = useRef(new Set<string>())
   const known = new Set(revisions.owned.map(({ key }) => key))
   const strangers = kind

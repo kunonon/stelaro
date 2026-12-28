@@ -119,7 +119,7 @@ describe("the Attempts section", () => {
   })
 })
 
-it("the Queue section shows the position without overlapping the field name", () => {
+it("the Queue section shows the position without repeating the field name", () => {
   render(
     <QueueSection
       workload={kueueWorkloadOf({

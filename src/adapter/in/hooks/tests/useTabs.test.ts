@@ -183,7 +183,7 @@ it("on Linux, Ctrl+Shift+T opens, Ctrl+Tab and Ctrl+Shift+Tab switch, Ctrl+Shift
   expect(result.current.tabs.map((tab) => tab.id)).toEqual([first])
 })
 
-it("takes Linux keys first even inside the terminal element, not passing them to the shell, except Ctrl+T and Alt", () => {
+it("takes Linux keys first even inside the terminal element, not passing them to the shell, except Ctrl+T and Alt combinations", () => {
   const { result } = renderTabMenu("windows")
   const terminal = document.createElement("div")
   document.body.append(terminal)

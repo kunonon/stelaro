@@ -246,7 +246,7 @@ it("does not treat names that point to a value's location or a reference as plai
       "PASS_THROUGH_HEADERS",
     ),
   ).toEqual([])
-  // Names that write the secret itself are still reported.
+  // Names whose value is the secret itself are still reported.
   expect(
     flagged(
       "DB_PASS",
@@ -690,7 +690,7 @@ it("warns of overwriting only for rules of an aggregating ClusterRole", () => {
       startLine: 7,
     },
   ])
-  // Another kind with the same name that has no hand-written rules and does not aggregate.
+  // No hand-written rules, not aggregating, and a different kind with the same name.
   expect(parseManifest(text(RBAC, "[]")).problems).toEqual([])
   expect(parseManifest(text(RBAC, RULES, false)).problems).toEqual([])
   expect(parseManifest(text("example.com/v1", RULES)).problems).toEqual([])

@@ -133,7 +133,7 @@ it("makes the previous list the automatic baseline when 5 minutes or more separa
   expect(diff()).toBeNull()
 })
 
-it("does not create an automatic baseline even if the watch reconnects 3 times every 5 minutes", () => {
+it("does not create an automatic baseline even if the watch reconnects 3 times, 5 minutes apart", () => {
   const { rerender, diff } = start(read([row("x")], 0))
   let same = read([row("x")], 0)
   for (let round = 1; round <= 3; round += 1) {

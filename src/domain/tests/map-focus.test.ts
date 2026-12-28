@@ -221,7 +221,7 @@ describe("keeping only related parties", () => {
     expect(rows).toEqual(["api"])
   })
 
-  it("keeps a party named by its own side's rule even when this side has no restrictions", () => {
+  it("keeps a party whose own rule names this workload, even when this workload has no restrictions", () => {
     expect(relatedOf(base([fromWeb]), "web").rows).toEqual(["api", "web"])
   })
 
@@ -490,7 +490,7 @@ describe("deciding the map location from details", () => {
     selection: { type: "workload", key: `${kind}/${name}` },
   })
 
-  it("uses the owner row for a Job of a ReplicaSet or CronJob", () => {
+  it("uses the owner row for a ReplicaSet and for a CronJob's Job", () => {
     expect(at("Deployment", "web")).toEqual(selected("Deployment", "web"))
     expect(at("ReplicaSet", "web-5d")).toEqual(selected("Deployment", "web"))
     expect(at("Job", "backup-1")).toEqual(selected("CronJob", "backup"))

@@ -18,8 +18,7 @@ export function makesRevision(before: unknown, after: unknown): boolean {
 }
 
 // Where the reason remains. Deployment copies the annotation even when it reuses the previous
-// ReplicaSet, but.
-// StatefulSet and DaemonSet, if the template is the same as before, only raise the
+// ReplicaSet, but StatefulSet and DaemonSet, if the template is the same as before, only raise the
 // ControllerRevision number and do not copy the annotation.
 export const reasonNote = (object: unknown): string =>
   `The reason is saved as the annotation ${CHANGE_CAUSE} and shown in Revisions.${

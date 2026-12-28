@@ -251,7 +251,7 @@ export function useChangeQueue(readOnly: boolean) {
               setWatch(watching.current)
             })
             endWatch()
-            // Unless the follow result is done, it cannot be said OK to move on
+            // Unless the follow result is done, we cannot say it is OK to move on
             line = end.tone === "done" ? end : { ...end, tone: "failed" }
           }
         } catch (cause) {

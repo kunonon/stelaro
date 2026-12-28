@@ -98,9 +98,10 @@ const MAX_NAME = 253
 
 const refOf = ({ namespace, name }: WorkloadNode) => `${namespace}/${name}`
 
-// A draft letting port from from to to through. ponytail: computes the difference without yielding
-// midway. Only pairs of Pods the draft selects are examined, about the same as reachability for the
-// selected target (accessMap). If it gets heavy, chunk it as usePolicyPreview does.
+// A draft that lets `port` through from `from` to `to`. ponytail: computes the difference without
+// yielding midway. Only pairs of Pods the draft selects are examined, about the same as
+// reachability for the selected target (accessMap). If it gets heavy, chunk it as usePolicyPreview
+// does.
 export function draftPolicies(
   model: ClusterMapModel,
   from: DraftEnd,

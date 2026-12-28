@@ -42,7 +42,7 @@ function rows(
   )
 }
 
-it("applies precedence in the order later envFrom, env, later env, and writes what was overridden", () => {
+it("lets a later envFrom beat an earlier one, env beat envFrom and a later env beat an earlier one, and writes what was overridden", () => {
   expect(
     rows(
       {

@@ -22,7 +22,7 @@ const deployment = (
 const FULL = { replicas: 2, updatedReplicas: 2, availableReplicas: 2 }
 const saved = savedChange(0, deployment(2))
 
-it("watches only the three kinds controllers roll out, and saves that advanced the generation", () => {
+it("watches only saves that advanced the generation of the three kinds controllers roll out", () => {
   expect(isWatchedSave(deployment(1), deployment(2))).toBe(true)
   expect(isWatchedSave(deployment(1), deployment(1))).toBe(false)
   const map = (generation: number) => ({

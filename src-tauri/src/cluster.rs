@@ -175,8 +175,9 @@ pub struct ResourceTable {
 }
 
 /// The point at which the list was read. The UI does not read the contents and passes it as is to
-/// watch_resources (listing.rs). It also holds the column definitions. In a watch, column
-/// definitions are attached only to the first event, and if that is a bookmark, kube discards it.
+/// watch_resources (in lib.rs; the watch itself is in listing.rs). It also holds the column
+/// definitions. In a watch, column definitions are attached only to the first event, and if that is
+/// a bookmark, kube discards it.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct ListCursor {
@@ -205,8 +206,8 @@ pub struct ResourceRow {
     /// to Pod lists.
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub previous_containers: Vec<String>,
-    /// The resource reduced to the items selected by fields (read::shown). Not attached to lists
-    /// that do not pass fields.
+    /// The resource reduced to the object fields chosen by `fields` (read::shown). Not attached to
+    /// lists that do not pass `fields`.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub object: Option<Value>,
 }
@@ -740,9 +741,8 @@ pub async fn reconnect(
 
 /// The checks of reconnect before executing the command. Re-reads, checks in order that the context
 /// exists, the command verification value and the API server, and returns the connection config and
-/// the masked command used for the record. Check first that the context does not exist. Without it
-/// there would be no command either, and the reason would be the mistaken one that the command
-/// changed.
+/// the masked command used for the record. Check for a missing context first: without the context
+/// there is no command either, and the reported reason would wrongly be that the command changed.
 async fn reconnect_config(
     connected: &ConnectionOrigin,
     log: &Arc<OperationLog>,
@@ -919,7 +919,7 @@ async fn connect_with(
     let client = match &command {
         // ponytail: only the execution at connect time is recorded. Re-executions because a token
         // expired are not recorded (a failure remains as the failure of the request that was
-        // waiting). The gcp command runs inside kube and only it cannot be wrapped, so wrap the
+        // waiting). The gcp command runs inside kube and cannot be wrapped on its own, so wrap the
         // whole Client creation. Failures such as loading certificates after the command also
         // become the error of this record.
         Some(command) if command_runs => {
@@ -1323,7 +1323,7 @@ async fn limited<T>(
 /// `namespaced` is whether the kind lives inside a namespace. It is not inferred from the rows, so
 /// that the Namespace column appears even for a list of 0 items. `form` is how much to have carried
 /// in the rows (Table or TableWithObjects). Passing `fields` puts the resource reduced to those
-/// items into the row's object (trimmed per page, with Secret values masked). On failure, also
+/// fields into the row's object (trimmed per page, with Secret values masked). On failure, also
 /// returns the HTTP code the API server returned (None when there was no response).
 #[allow(clippy::too_many_arguments)]
 pub(crate) async fn list(
@@ -1418,9 +1418,9 @@ pub(crate) async fn list(
 
 /// How much to have carried in the rows for the UI list (list_resources). For Pods, have the whole
 /// resource carried in the row, in order to read requests and limits (the default is metadata
-/// only). For other kinds, have it carried only when fields includes items outside metadata.
+/// only). For other kinds, have it carried only when `fields` includes fields outside metadata.
 // ponytail: the response for a Pod list gets large (up to the limit of 5,000 items, 500 per page).
-// If it becomes slow on clusters with many Pods, read just the needed items separately.
+// If it becomes slow on clusters with many Pods, read just the needed fields separately.
 pub(crate) fn listed_form(group: &str, plural: &str, fields: &[String]) -> PageForm {
     if group.is_empty() && plural == "pods" {
         PageForm::TableWithObjects
@@ -1454,8 +1454,8 @@ pub(crate) fn split_objects(page: Table<Value>) -> Result<(Table, Vec<Option<Val
     Ok((page, objects))
 }
 
-/// Puts each row's resource, reduced to the items in fields, into the row's object (Secret values
-/// are masked).
+/// Puts each row's resource, reduced to the fields in `fields`, into the row's object (Secret
+/// values are masked).
 pub(crate) fn show_objects(
     table: &mut ResourceTable,
     objects: Vec<Option<Value>>,
@@ -1647,7 +1647,7 @@ async fn metrics_offered(client: &Client) -> Result<(), UsageFailure> {
 /// the same retryable as log following). Pods that are not running (Completed and the like) have no
 /// usage and are not included.
 pub async fn pod_metrics(client: &Client, namespace: Option<&str>) -> Result<PodUsageList, String> {
-    // Return an error in the form of namespace before asking for the group list.
+    // Return a malformed-namespace error before asking for the group list.
     let path = collection_path("metrics.k8s.io", "v1beta1", "pods", namespace)?;
     let request = http::Request::get(path)
         .body(Vec::new())
@@ -1882,8 +1882,9 @@ pub enum NamespaceList {
 /// Returns Namespace names, reading the same way as lists (continuations up to the limit). When the
 /// API server rejects with a status code, returns Rejected and puts into retryable whether it may
 /// be re-read (decided by the same retryable as usage and log following). A failure while reading
-/// continuations is also Rejected. An expired continuation token (410) can be read from the
-/// beginning on a re-read, so it may be re-read. Err when there was no response or it timed out.
+/// continuations is also Rejected. After an expired continuation token (410), a re-read starts from
+/// the beginning and can succeed, so it may be re-read. Err when there was no response or it timed
+/// out.
 pub async fn namespaces(client: &Client) -> Result<NamespaceList, String> {
     let rejected = |code: Option<u16>, error: String| match code {
         Some(code) => Ok(NamespaceList::Rejected {
@@ -2381,7 +2382,7 @@ fn load_default(env: Option<&OsStr>, default: Option<PathBuf>) -> Result<Loaded,
     let paths = env_paths(env);
     if paths.is_empty() {
         // An environment that does not yet have ~/.kube/config is returned not as an error but as
-        // "no file". The UI guides this separately from the case of 0 contexts.
+        // "no file". The UI shows different guidance for this than for the case of 0 contexts.
         let kubeconfig = match default {
             Some(path) => match Kubeconfig::read_from(path) {
                 Err(error) if not_found(&error) => None,
@@ -2488,10 +2489,10 @@ fn context_user<'a>(
 }
 
 /// Input of the verification value that decides whether to connect automatically on the next
-/// launch. The whole connection definition as JSON keyed by field names. It includes the source
-/// (kind and path), the whole context entry (including its name), the whole cluster entry the
-/// context points to (server, proxy-url, tls-server-name, insecure-skip-tls-verify, CA and so on)
-/// and the whole user entry (exec, token, paths to certificate and key files and so on). If
+/// launch. The whole connection definition as JSON with its fields sorted by name. It includes the
+/// source (kind and path), the whole context entry (including its name), the whole cluster entry
+/// the context points to (server, proxy-url, tls-server-name, insecure-skip-tls-verify, CA and so
+/// on) and the whole user entry (exec, token, paths to certificate and key files and so on). If
 /// anything in the kubeconfig changes, the value changes and there is no automatic connection (this
 /// errs on the safe side even for setups that rewrite tokens in place). Only the HMAC of it under
 /// the key is stored, so secrets in the input do not remain in settings.json. kube's types have
@@ -2848,7 +2849,8 @@ pub(crate) fn collection_path(
 }
 
 // The Table (meta.k8s.io/v1) the API server returns. Only the fields used are read. O is how to
-// read the row's object; only lists that keep the items selected by fields read it as JSON (Value).
+// read the row's object; only lists that keep the object fields chosen by `fields` read it as JSON
+// (Value).
 #[derive(Deserialize, Clone)]
 #[serde(rename_all = "camelCase")]
 pub(crate) struct Table<O = ObjectFields> {
@@ -3284,7 +3286,7 @@ mod tests {
 
     use super::*;
 
-    /// The same reading as the UI list (list_resources), which selects no items.
+    /// The same reading as the UI list (list_resources), which selects no fields.
     #[allow(clippy::too_many_arguments)]
     async fn list(
         client: &Client,
@@ -4902,8 +4904,8 @@ users:
         assert_eq!(read.action, "read");
     }
 
-    /// Values from when connected to prod of KUBECONFIG. The text is replaced with text and
-    /// re-read.
+    /// Values from when connected to prod of KUBECONFIG. The body is replaced with `text`, so that
+    /// is what gets re-read.
     fn connected_to_prod(text: &str) -> ConnectionOrigin {
         ConnectionOrigin {
             source: KubeconfigSource::Text {
@@ -5304,8 +5306,7 @@ users:
         assert_eq!(message, "auth exec command failed with exit status: 3");
 
         // For a stdout parse failure, excerpts around the error position may include a token, so
-        // give only the position. serde_saphyr's error is not a direct dependency, so take it from
-        // a kubeconfig syntax error.
+        // give only the position. Take a real serde_saphyr error from a kubeconfig syntax error.
         let Err(KubeconfigError::Parse(error)) =
             Kubeconfig::from_yaml("token: SECRET-TOKEN\n   broken: [")
         else {
@@ -6475,8 +6476,8 @@ users:
         assert_eq!(result, Err("forbidden".to_owned()));
     }
 
-    /// Page page of a Namespace Table that returns 2 named rows each. A continuation token is
-    /// attached unless last.
+    /// Page `page` of a Namespace Table that returns 2 named rows each. A continuation token is
+    /// attached unless `last`.
     fn namespace_page(page: usize, last: bool) -> Value {
         json!({
             "kind": "Table",
@@ -7058,8 +7059,8 @@ contexts:
         );
     }
 
-    /// An API server that does not return a response head. When given first_chunk, it returns the
-    /// head and the first body, then sends second after 40 seconds and ends.
+    /// An API server that does not return a response head. When given the first part of a body, it
+    /// returns the head and that part, then sends the second part after 40 seconds and ends.
     struct Stalled(Option<&'static str>);
 
     /// A body that sends the first part, pauses 40 seconds, then sends the second and ends.
@@ -7287,8 +7288,8 @@ contexts:
         }
     }
 
-    /// Page page of a Table with rows rows without uid. A continuation token is attached unless
-    /// last.
+    /// Page `page` of a Table with `rows` rows without uid. A continuation token is attached unless
+    /// `last`.
     fn table_page(page: usize, rows: usize, last: bool, columns: Value) -> Value {
         json!({
             "kind": "Table",

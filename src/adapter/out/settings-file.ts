@@ -258,8 +258,8 @@ const SOURCE_KINDS = ["default", "file", "text", "wsl"] as const
 
 // A source without a seal (written by a version before seals, or by hand) is read as null, as when
 // the seal does not match.
-// The seal cannot be verified, so users of it do not read it automatically and have the user
-// reselect. The whole file is not rejected.
+// The seal cannot be verified, so the code that uses the source does not read it automatically and
+// has the user reselect it. The whole file is not rejected.
 const seal: Parse<string | null> = (value, path, issues) =>
   textOrNull(value === undefined ? null : value, path, issues)
 
@@ -466,8 +466,8 @@ const parseAdded = object<AddedIn060>({
     { idOf: String, message: "duplicate image name" },
   ),
   // Identical labels are not rejected, because they can be used to split URLs per context.
-  // The template contents (that no value is filled into the host name) are checked by the user side
-  // at registration and when opening.
+  // The template contents (that no value is filled into the host name) are checked by the code that
+  // uses them, at registration and when opening.
   links: listOf(
     object<SavedLink>({
       label: filled("expected a label"),

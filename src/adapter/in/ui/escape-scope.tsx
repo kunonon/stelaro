@@ -16,7 +16,7 @@ export function EscapeScope(props: ComponentProps<"div">) {
         data-captures-escape=""
         onKeyDown={(event) => {
           if (event.key !== "Escape" || event.defaultPrevented) return
-          // Do not use the one that cancels Japanese input conversion.
+          // Do not use the Escape that cancels Japanese input conversion.
           if (event.nativeEvent.isComposing || event.keyCode === 229) return
           ;[...escapes.current]
             .reverse()

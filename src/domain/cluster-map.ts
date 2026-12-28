@@ -1103,10 +1103,8 @@ export function buildClusterMap(data: ClusterMapData): ClusterMapModel {
     (kind) => unread(kind) || data.truncated.includes(kind),
   )
   // Policies matching no Pod and no template of a read workload (including old ReplicaSets not made
-  // rows).
-  // An empty podSelector also selects Pods created later, so it is excluded. A namespace with no
-  // Pods or workloads is.
-  // often just having its policy placed first, so it is excluded.
+  // rows). An empty podSelector also selects Pods created later, so it is excluded. A namespace
+  // with no Pods or workloads is often just having its policy placed first, so it is excluded.
   const populated = new Set([
     ...data.pods.map((pod) => pod.namespace),
     ...data.workloads.map((object) => object.metadata.namespace),
@@ -1300,9 +1298,8 @@ export interface KeptRows {
 }
 
 // Filters by name. When keeps is passed, only rows in all of them remain. With problemsOnly, only
-// failing or preparing workloads, ones with path, HPA or DNS warnings, and.
-// Applications with sync or health problems remain. If an Argo CD Application name matches, what it
-// manages is kept too.
+// failing or preparing workloads, ones with path, HPA or DNS warnings, and Applications with sync
+// or health problems remain. If an Argo CD Application name matches, what it manages is kept too.
 // While filtering, namespaces with nothing left are not shown.
 export function filterMap(
   namespaces: NamespaceNode[],
@@ -1612,7 +1609,7 @@ export function refOf(
   )
 }
 
-// What is selected on the map. Selecting a namespace, workload or Pod shows reachability, and.
+// What is selected on the map. Selecting a namespace, workload or Pod shows reachability, and
 // selecting an Argo CD Application shows what it manages.
 export type MapSelection =
   | { type: "namespace"; name: string }
@@ -1713,9 +1710,8 @@ export interface AccessPair {
 // Reachability between the selection and every workload. Keys are workload keys.
 // null when no judgment can be shown (NetworkPolicy not fully read).
 // ponytail: examines every pair of target Pods and all Pods. Pods with the same labels are examined
-// only once, but.
-// if labels differ per Pod, or IPs fall in separate ipBlocks, the number of judgments approaches
-// target Pods × all Pods.
+// only once, but if labels differ per Pod, or IPs fall in separate ipBlocks, the number of
+// judgments approaches target Pods × all Pods.
 // The screen computes it during rendering on every selection, and when accessInputs changes on a
 // re-read while selected (such as Pods being replaced).
 // If it gets heavy, remember results per workload or move it to a Web Worker.
@@ -1776,8 +1772,8 @@ export interface MapEdge {
   partial: boolean
 }
 
-// Draws edges for traffic policies allow. Not drawn for unrestricted traffic (open).
-// (to avoid edges for every pair in an unrestricted cluster).
+// Draws edges for traffic that policies allow. Not drawn for traffic that neither side restricts
+// (open), to avoid edges for every pair in an unrestricted cluster.
 // When all workloads of another namespace are allowed, merge into one edge to the card.
 // Pass the same value to byApplication as to cardsOf (if rows moved to Application cards, the
 // namespace card does not represent all).

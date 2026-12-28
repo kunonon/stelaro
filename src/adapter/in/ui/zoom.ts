@@ -22,11 +22,9 @@ export function scrollFor(anchor: Anchor, scale: number) {
 }
 
 // The factor applied to the zoom per Ctrl/⌘ + wheel event. A mouse wheel delivers a large deltaY
-// per notch, so.
-// each event is cut off at ±10px (about 10%). A trackpad (including Chromium pinch) delivers small
-// deltaY in succession, and.
-// if each is within 10px the zoom changes in proportion to the distance. Moving fast so that one
-// exceeds 10px, the excess is dropped.
+// per notch, so each event is cut off at ±10px (about 10%). A trackpad (including Chromium pinch)
+// delivers small deltaY in succession, and if each is within 10px the zoom changes in proportion to
+// the distance. When a fast move makes one event exceed 10px, the excess is dropped.
 export function wheelFactor(deltaY: number, deltaMode: number): number {
   // If deltaMode is not 0, it arrives in units of lines or pages.
   const pixels = deltaMode === 0 ? deltaY : deltaY * 16

@@ -36,7 +36,7 @@ it("a table without scrollLabel adds no Tab stops", () => {
   ).toBe(false)
 })
 
-// jsdom does not compute glyph widths, so check which glyph ch is decided by (where the font size
+// jsdom does not compute glyph widths, so check which font ch is decided by (where the font size
 // and weight classes are placed).
 it("the header th keeps the cell font, with the small bold font on an inner element (ch measures the cell font)", () => {
   render(

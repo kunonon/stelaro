@@ -29,7 +29,7 @@ import type { UsedBySection } from "@/adapter/in/hooks/useUsedBy"
 import type { SummarySource } from "@/domain/summary"
 import type { WorkloadPods } from "@/domain/workload-pods"
 
-// Of the work screen values, those the container uses
+// Of the work screen values, those the surrounding frame uses
 export interface DetailWorkFrame {
   // Screen name
   title: string

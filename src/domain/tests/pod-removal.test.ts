@@ -216,7 +216,7 @@ describe("what deletion would hurt", () => {
     ])
   })
 
-  it("writes a lack of PodDisruptionBudget room only then, along with that direct deletion ignores it", () => {
+  it("mentions PodDisruptionBudget only when it lacks room, noting that a direct delete does not respect it", () => {
     const budget = (allowed: number, observedGeneration = 1) =>
       listed([
         {

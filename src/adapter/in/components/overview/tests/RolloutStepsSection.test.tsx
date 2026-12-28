@@ -38,7 +38,7 @@ const show = (duration: string, startTime: Date) => {
     },
     null,
   )
-  if (!rollout) throw new Error("is not judged to be a Rollout")
+  if (!rollout) throw new Error("not recognized as a Rollout")
   return render(
     <RolloutStepsSection
       rollout={rollout}

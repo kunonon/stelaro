@@ -445,8 +445,8 @@ export function useTemporaryPods(
       )
       if (outcome.kind === "done") {
         const uid = text(record(record(outcome.object).metadata).uid)
-        // If it became read-only while waiting, remove it even if it is registered, because the
-        // user was already told that it will remain.
+        // If it became read-only while waiting, release the registration even if there is one,
+        // because the user was already told that the Pod will remain.
         const locked = locks.current !== lockedBefore
         if (locked) release(holdId)
         const held = holdId !== null && !locked

@@ -168,7 +168,7 @@ it("masks all Secret values, and only secret-looking ones in a ConfigMap", () =>
     },
     hidden: 2,
   })
-  // Secret-looking values in names and annotations are also counted one by one.
+  // Values with secret-looking names, and annotations, are also counted one by one.
   expect(
     redactObject(
       {

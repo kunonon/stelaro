@@ -150,8 +150,8 @@ export const joinCommand = (command: readonly string[]): string =>
     )
     .join(" ")
 
-// Why this body cannot be created as a temporary Pod. null if it can. Same rules as checked in
-// Rust's temporary_pod.rs.
+// Why this body cannot be created as a temporary Pod. null if it can. Same rules as fn checked
+// in Rust's temporary_pod.rs.
 export function runPodProblem(manifest: unknown): string | null {
   const { apiVersion, kind, metadata, spec } = record(manifest)
   if (apiVersion !== "v1" || kind !== "Pod")

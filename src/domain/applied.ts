@@ -151,8 +151,8 @@ export function selectingLabels(
   labels: Record<string, string>,
   { services, budgets, policies }: Omit<AppliedReads, "autoscalers">,
 ): Selecting[] {
-  // Other selectors of Service select all Pods if empty. A PDB with the selector omitted selects no
-  // Pod.
+  // Selectors other than a Service's select all Pods if empty. A PDB with the selector omitted
+  // selects no Pod.
   const matched = (
     kind: SelectorKind,
     entries: readonly unknown[] | null,

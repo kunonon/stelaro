@@ -264,7 +264,7 @@ export function MyAccessTool({
         </Disclosure>
         {cluster.open && (
           <>
-            {/* The rules are the same for all namespaces, so the notice is shown above */}
+            {/* For All namespaces, these are the same rules, so the notice is already above */}
             {namespace !== null && <ScopeNotes {...cluster} />}
             {cluster.ready && (
               <KindTable

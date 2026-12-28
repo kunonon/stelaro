@@ -81,8 +81,8 @@ export interface Settings {
   theme: Theme
   rowDensity: RowDensity
   // Whether to hide the console window when launching exec auth plugins (kubelogin, aws and so on).
-  // Windows only opens the window, so it has no effect on other OSes, but every OS holds it to keep
-  // values written on Windows.
+  // A window opens only on Windows, so it has no effect on other OSes, but every OS holds it to
+  // keep values written on Windows.
   hideConsoleWindows: boolean
   // Columns shown per kind in lists. Column names in display order. The key is kindKey (/v1/pods
   // and so on). Kinds without a key show default columns.

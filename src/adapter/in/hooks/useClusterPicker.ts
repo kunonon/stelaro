@@ -236,7 +236,7 @@ export function useClusterPicker(
   // disconnected.
   // This screen disappears when the tab closes, so the notice goes outside the tab.
   onDisconnectError: (context: string, cause: unknown) => void,
-  // The queue requested for automatic connections. Connects all tabs one at a time.
+  // The queue that automatic connections are submitted to. Connects all tabs one at a time.
   autoConnect: AutoConnect,
   restore: PickerRestore | null = null,
   folder: PickerFolder = { saved: null, remember: () => {} },
@@ -676,8 +676,8 @@ export function useClusterPicker(
     }
   }
 
-  // Waits until the failed target becomes reachable, then requests the automatic connection queue
-  // with the same digest
+  // Waits until the failed target becomes reachable, then asks the automatic connection queue to
+  // connect with the same digest
   const connectWhenReachable = async () => {
     if (failed === null || waiting || connecting) return
     const { candidate } = failed

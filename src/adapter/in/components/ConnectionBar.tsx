@@ -32,9 +32,9 @@ const RECONNECTED_MS = 4000
 // version, status text, status (refresh state), Reconnect, and children (readonly switch).
 // Attention is drawn only when the credentials are unusable (the API server rejects with 401, or
 // the authentication command failed and requests are halted). In that case, show the status text
-// and give the button a label and warning color. Normally it is a quiet icon button. While
-// reconnecting and the reason for failure are shown in the bar below the row (App). The row height
-// does not change with state.
+// and give the button a label and warning color. Normally it is a quiet icon button. The
+// reconnecting state and the reason for a failure are shown in the bar below the row (App). The row
+// height does not change with state.
 export function ConnectionBar({
   title,
   connectionId,

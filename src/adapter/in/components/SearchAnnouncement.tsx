@@ -26,8 +26,8 @@ export function SearchAnnouncement({
   // null is not waiting.
   const [summaryDue, setSummaryDue] = useState<"typing" | "quiet" | null>(null)
   const [seenText, setSeenText] = useState(text)
-  // Compare before rendering. Comparing in an effect would write, in the render where the text
-  // changed, while still in the previous text's quiet.
+  // Compare before rendering. If compared in an effect, the render where the text changed would
+  // still see the previous text's quiet state and write the announcement.
   if (seenText !== text) {
     setSeenText(text)
     setSummaryDue("typing")

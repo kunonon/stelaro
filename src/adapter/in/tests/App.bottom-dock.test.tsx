@@ -18,7 +18,8 @@ import type { ResourceTable } from "@/domain/resource"
 
 // The terminal (xterm.js) and Monaco do not work in jsdom, so they are replaced with the parts in
 // fake-ui.tsx.
-// A button is added to the terminal to check that what receives in each place was swapped.
+// Buttons are added to the terminal to check that the handlers it receives change with where it is
+// shown.
 vi.mock("@/adapter/in/ui/terminal", async () => {
   const { createElement, Fragment } = await import("react")
   const fake = await import("@/adapter/in/tests/fake-ui")
@@ -197,7 +198,7 @@ it("links, copy, leaving keys and colors work in the bottom panel terminal, and 
   expect(dock().textContent).toContain("scheme dark")
 })
 
-it("transfers continue behind and count with bottom panel terminals in tab close and Read-only confirmations", async () => {
+it("transfers continue in the background and count with bottom panel terminals in tab close and Read-only confirmations", async () => {
   const fake = fakeApi()
   const { terminals, transfers } = fake
   const { desktop, picked } = fakeDesktopApi()

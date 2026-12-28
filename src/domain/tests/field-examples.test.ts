@@ -67,7 +67,7 @@ describe("exampleTarget", () => {
 })
 
 describe("placeExample", () => {
-  it("swaps the value with the value of that field", () => {
+  it("replaces the value with the example value for that field", () => {
     expect(placed("class: a|b # x", example("new"))).toBe("class: new # x")
     expect(placed("class:|", example("new"))).toBe("class: new")
     // It is quoted so that it is read as a string.

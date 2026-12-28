@@ -232,9 +232,8 @@ pub(crate) fn shown(
 }
 
 /// Sets Secret values to null and keeps only the key names. The body that kubectl apply copies into
-/// an annotation is removed, key included.
-/// (maskSecretValues in the UI keeps the annotation key because it is used as the basis for
-/// editing).
+/// an annotation is removed, key included (maskSecretValues in the UI keeps the annotation key
+/// because it is used as the basis for editing).
 fn mask_secret(secret: &mut Value) {
     for key in ["data", "stringData"] {
         match secret.get_mut(key) {

@@ -26,7 +26,8 @@ export interface DetailEntry {
   // from the opened target's uid, it may be something else.
   // listed means from an event list. from is the referencing resource ("Pod/web-1") or the list's
   // name.
-  // pasted is the uid of a pasted reference. In either case, tells whether it is the same thing.
+  // pasted means the uid is that of a pasted reference. In either case, tells whether it is the
+  // same thing.
   expected?: { uid: string; from: string; listed?: boolean; pasted?: boolean }
   // The shown tab. Overview if absent.
   tab?: DetailTab

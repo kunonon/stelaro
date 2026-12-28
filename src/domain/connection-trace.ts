@@ -158,8 +158,8 @@ export interface PolicyReads {
   unread: { namespace: string; reason: string; partial: boolean }[]
 }
 
-// Whether NetworkPolicy allows each responding destination Pod. service is passed only when
-// allowing through the Service IP.
+// Whether NetworkPolicy allows each responding destination Pod. service is passed only when the
+// traffic goes through the Service IP.
 export function policyResult(
   sender: NamedPod,
   receivers: readonly NamedPod[],

@@ -82,8 +82,8 @@ export function useDockedLogs() {
 
 export type DockedLogs = ReturnType<typeof useDockedLogs>
 
-// Values of one bottom panel log. log holds the following; here, only while shown (visible), read
-// owned Pods and what is interleaved.
+// Values of one bottom panel log. The log argument owns the log following; here, only while shown
+// (visible), read owned Pods and what is interleaved.
 export function useDockedLog(
   context: Pick<
     DetailContext,

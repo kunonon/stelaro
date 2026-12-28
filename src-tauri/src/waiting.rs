@@ -262,7 +262,8 @@ fn rollout(plural: &str, object: &Value) -> Progress {
     if deployment && is(progressing, "False") {
         let why = reason(progressing.and_then(|condition| condition.get("reason")));
         // A deadline exceeded before the latest change has been read belongs to the previous
-        // version. Only while the new ReplicaSet cannot be created does the read mark not advance.
+        // version. The exception is while the new ReplicaSet cannot be created, when
+        // observedGeneration does not advance.
         let current = if observed {
             !paused
         } else {

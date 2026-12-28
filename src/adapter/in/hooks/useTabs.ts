@@ -224,7 +224,7 @@ export function useTabs(
     [],
   )
 
-  // Closes without asking. Called only after confirming and when nothing would be lost.
+  // Closes without asking. Called only after the user has confirmed, or when nothing would be lost.
   const closeTab = (id: string) => {
     const connection = state.tabs.find((tab) => tab.id === id)?.connection
     if (connection) {

@@ -537,7 +537,7 @@ it("rejected by conflict, lists the other changes, takes chosen ones into edits 
   const { api, applied } = fakeApi()
   const getResource = api.getResource
   let changed = false
-  // The version after, elsewhere, the image changed and one field was added.
+  // The version after someone else changed the image and added one field.
   api.getResource = async (connectionId, target) => {
     const object = (await getResource(connectionId, target)) as {
       metadata: Record<string, unknown>

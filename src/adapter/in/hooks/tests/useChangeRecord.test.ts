@@ -55,7 +55,7 @@ it("for a Secret returns no values and records none", () => {
   )
 })
 
-it("in read-only-when-asked mode, the interval is null", () => {
+it("in the mode that reads only when asked, the interval is null", () => {
   const { result } = renderHook(
     () =>
       useChangeRecord({

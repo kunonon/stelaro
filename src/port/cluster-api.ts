@@ -253,9 +253,9 @@ export type UploadCheck =
 // File transfer progress. total is the overall size, null if unknown (when downloading). files is
 // the number of files done in log export (including unreadable ones). end means the transfer ended,
 // with a reason on failure and the placed location in path on success. warning is text when
-// successful with something to report (items skipped on download and so on), null if none. canceled
-// means it ended by cancellation (including closing the tab or connection). Not a failure, so
-// separate from end.
+// successful with something to report (items skipped on download and so on), null if none.
+// cancelled means it ended by cancellation (including closing the tab or connection). Not a
+// failure, so separate from end.
 export type TransferEvent =
   | { kind: "progress"; bytes: number; total: number | null }
   | { kind: "files"; done: number }

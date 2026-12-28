@@ -22,8 +22,7 @@ import { podPortFor, type ServicePort } from "@/domain/service-ports"
 
 // Whether NetworkPolicy allows traffic to the cluster DNS Service.
 // Only traffic to the Pods that Service selects is known. Some setups answer DNS inside the node,
-// so.
-// it is not said whether names can be resolved.
+// so it is not said whether names can be resolved.
 
 export type DnsTarget =
   | { state: "found"; service: ServiceNode; pods: PodNode[] }

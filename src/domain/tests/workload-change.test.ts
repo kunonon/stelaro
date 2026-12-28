@@ -183,7 +183,7 @@ const HPA = autoscalerOf({
   },
 })
 
-it("scale notes order increase, PVC, HPA; when unchanged show only the HPA range", () => {
+it("scale notes are ordered as the change in count, PVC, HPA; when unchanged they show only the HPA range", () => {
   const web = workload("Deployment")
   for (const same of [3, null])
     expect(scaleNotes(web, same, [HPA])).toEqual([

@@ -162,7 +162,7 @@ function show(forwards: PortForward[] = []) {
     },
   )
   const work = () => {
-    if (!result.current) throw new Error("is not a workload")
+    if (!result.current) throw new Error("not a workload")
     return result.current
   }
   return {

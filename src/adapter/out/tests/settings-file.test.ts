@@ -34,8 +34,7 @@ const NEWER_VERSION = "99.0.0"
 const file = (fields: Record<string, unknown>) => JSON.stringify(fields)
 
 // A body of the current shape. Fields are built from the defaults to reduce what needs fixing when
-// the shape changes.
-// (past version shapes are held as literals in released-shapes.test.ts).
+// the shape changes (past version shapes are held as literals in released-shapes.test.ts).
 const CURRENT = { ...DEFAULT_SETTINGS, schemaVersion: CURRENT_SCHEMA_VERSION }
 
 // The location and reason of fields rejected by the check.
@@ -354,7 +353,7 @@ it("discards readOnly from up to 0.4.0, including hand-written true and non-bool
 })
 
 it("brings an old body to the current shape through the steps before checking it", () => {
-  // A step assuming that all other fields of theme were added in 0.4.0.
+  // A step assuming that all fields other than theme were added in 0.4.0.
   const steps: SchemaMigration[] = [
     {
       to: "0.4.0",

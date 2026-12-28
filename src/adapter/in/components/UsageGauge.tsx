@@ -77,7 +77,8 @@ const SIDE: Record<LabelSide, string> = {
 interface BelowLabel {
   at: number
   text: string
-  // requests is led from the vertical line through the bar, and its text is darker
+  // The leader line for requests is drawn from the vertical line through the bar, and its text is
+  // darker
   request: boolean
 }
 

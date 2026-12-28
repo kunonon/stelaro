@@ -640,7 +640,7 @@ it("queryHints returns non-field x=y, non-upper-case connectives and unclosed qu
   ])
 })
 
-it("queryHints returns nothing for x:y, or inside quotes, known fields, a lone not or an or without neighbors", () => {
+it("queryHints returns nothing for x:y, an or inside quotes, known fields, a lone not or an or without neighbors", () => {
   const columns = ["Name", "Status"]
   for (const text of [
     // x:y of an unknown field is how to search as a string, like nginx:1.27.

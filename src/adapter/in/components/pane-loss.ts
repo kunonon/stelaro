@@ -68,9 +68,8 @@ export const NO_LOSS: TabLoss = {
 
 // Builds what closing would lose from the pane state. The tab counts and adds terminals and file
 // transfers. The pane separately adds requests with unconfirmed results. The decision to ask is the
-// same as closeConfirmation.
-// (a save in progress is not described as discarding; without edits, a save in progress alone does
-// not ask).
+// same as closeConfirmation (a save in progress is not described as discarding; without edits, a
+// save in progress alone does not ask).
 export function lossOf({
   dirty,
   saving,

@@ -112,8 +112,8 @@ export function useDataEntries({
     },
     // typed is the input field's value (line breaks are LF). Returns a reason if it cannot.
     onEdit: ({ key, text }: DataRow, typed: string) =>
-      // Entering it would make it treated as a non-text value, so the input field would vanish and
-      // it could not be fixed
+      // Entering it would cause it to be treated as a non-text value, so the input field would
+      // vanish and it could not be fixed
       hasControlCharacter(typed)
         ? "Not changed. The text contains control characters, which cannot be edited here."
         : draft.edit((body) =>

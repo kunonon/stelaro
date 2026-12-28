@@ -26,8 +26,8 @@ export function OpenTerminalBar({
 }) {
   const bar = useRef<HTMLDivElement>(null)
   const cancelButton = useRef<HTMLButtonElement>(null)
-  // When shown, move to Cancel; when removed, return only focus that is inside the bar or lost to
-  // the element from before it was shown.
+  // When shown, move to Cancel. When removed, return focus to the element that had it before the
+  // bar was shown, but only if focus is inside the bar or has been lost.
   useLayoutEffect(() => {
     const before = document.activeElement
     cancelButton.current?.focus()

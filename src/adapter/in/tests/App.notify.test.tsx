@@ -115,7 +115,7 @@ it("if waiting cannot start, shows why and can retry; cancelling from the status
   expect(notified).toEqual([])
 })
 
-it("the watcher says starting until first read, shows new failures as a tab count and stops in the heading", async () => {
+it("the watcher says starting until first read, shows new failures as a tab count and says in the heading that it stopped", async () => {
   const { api } = fakeApi()
   const { desktop, notified } = fakeDesktopApi()
   let emit = (_event: ClusterWatchEvent) => {}

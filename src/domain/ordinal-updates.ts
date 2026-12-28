@@ -66,8 +66,9 @@ export function replicaPods(
 const nameAt = (object: unknown, index: number) =>
   `${text(metadataOf(object).name)}-${ordinalRange(object).start + index}`
 
-// The reason not to send, common to the 3 operations. With an unread change, the status revisions
-// are the previous ones, mistaking which Pods will be replaced.
+// The reason not to send, common to the 3 operations. Until the controller has read the latest
+// change, the status revisions are the previous ones, so we would mistake which Pods will be
+// replaced.
 function blockerOf(object: unknown): string | null {
   if (rolloutSettings(object).onDelete)
     return "Update strategy is OnDelete. Pods are updated only when you delete them."

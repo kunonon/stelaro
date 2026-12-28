@@ -114,8 +114,8 @@ export function usePodActions(context: DetailActionContext): DetailAction[] {
               NOTE_LINES,
             ),
             cancel: "Cancel",
-            // Once deleted, nothing but events can be read. Without making the user wait, first
-            // shows only what can be saved.
+            // Once deleted, nothing but events can be read. Without making the user wait, just
+            // points out up front that evidence can be saved.
             aside: {
               label: "Save evidence…",
               onSelect: () => {

@@ -86,9 +86,10 @@
       stroke-dashoffset: calc(var(--flow-gap, 16px) * -1);
     }
   }
-  /* Softly tints a list row whose Status changed once to the after-change color (the element's
-     --row-flash) and back. Omit start and end, so it tints from and back to the row's background.
-     To restart on consecutive changes, give the same animation two names and alternate. */
+  /* When a list row's Status changes, softly tints the row once to the after-change color (the
+     element's --row-flash) and back. Omit start and end, so it tints from and back to the row's
+     background. To restart on consecutive changes, give the same animation two names and
+     alternate. */
   --animate-row-flash-odd: row-flash-odd 1.6s ease-out;
   --animate-row-flash-even: row-flash-even 1.6s ease-out;
   @keyframes row-flash-odd {

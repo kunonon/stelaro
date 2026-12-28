@@ -8,8 +8,8 @@ import { Button } from "@/adapter/in/ui/button"
 import { LockIcon } from "@/adapter/in/ui/icons"
 import { Radio } from "@/adapter/in/ui/radio"
 
-// The screen for detaching a Pod from its Service and workload. Shows the labels to remove and who
-// is detached before sending.
+// The screen for detaching a Pod from its Service and workload. Before sending, shows the labels to
+// remove and what the Pod will be detached from.
 export function IsolateWork({
   work,
   busy,

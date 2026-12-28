@@ -262,7 +262,7 @@ async function reconnectWhileStopped() {
   return { fake, answer, reads: () => listKinds.mock.calls.length - before }
 }
 
-it("reconnecting re-reads only once even if the unstopped notice and reconnect success arrive separately", async () => {
+it("reconnecting re-reads only once even if the notice clearing the stopped mark and the reconnect success arrive separately", async () => {
   const { fake, answer, reads } = await reconnectWhileStopped()
   await act(async () => fake.unauthorized.set([]))
   expect(reads()).toBe(0)

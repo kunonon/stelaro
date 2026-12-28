@@ -49,7 +49,7 @@ it.each(["", "abc", "1Xi", "1constructor", "Mi", null, {}])(
   },
 )
 
-it("doubles a quantity and rounds up to an integer without adding 1 from floating-point error", () => {
+it("multiplies a quantity by a factor and rounds up to an integer without adding 1 from floating-point error", () => {
   expect(ceilQuantity("0.29", 1000)).toBe(290)
   expect(ceilQuantity("250m", 1000)).toBe(250)
   expect(ceilQuantity("1500n", 1000)).toBe(1)

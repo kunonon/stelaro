@@ -382,13 +382,13 @@ it("with no listener for the URL scheme, Rule is Broken; a number-only differenc
 
 it.each<[string, object[], string, string]>([
   [
-    "it is not accepted",
+    "is not accepted",
     [{ type: "Accepted", status: "False", reason: "NotAllowedByListeners" }],
     "rule failed",
     "NotAllowedByListeners",
   ],
   [
-    "the controller has written no status",
+    "has no status written by the controller",
     [],
     "rule unknown",
     "No controller has reported status",
@@ -422,7 +422,7 @@ it("without permission to the Service in another namespace, Broken", async () =>
   expect(words).toContain("RefNotPermitted")
 })
 
-it("for weighted backends, lists those with weight above 0 and does not say it stops for only one wrong", async () => {
+it("for weighted backends, lists those with weight above 0 and does not say it stops when only one is wrong", async () => {
   const { entries, states } = await trace({}, [
     ...base,
     gateway([https]),

@@ -9,7 +9,7 @@ export function changeQuestion(change: {
   name: string
   // null for kinds that are not namespaced. An empty string is treated the same as null.
   namespace: string | null
-  // The target name. The one with the mark telling same-named connections apart (full of
+  // The connection name. The one with the mark telling same-named connections apart (full of
   // tabTitles).
   connection: string
 }): string {

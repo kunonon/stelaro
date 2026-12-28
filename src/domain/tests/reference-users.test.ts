@@ -369,7 +369,7 @@ it("groups Pods owned by unread kinds under the owner name, and gives static Pod
 
 const APP: [string, string, string] = ["App", "cr", "example.com/v1"]
 
-it("for workloads owned by unread kinds, rows the workload that was read, keeping old revisions and apply timing", () => {
+it("for workloads owned by unread kinds, gives the workload that was read its own row, keeping old revisions and apply timing", () => {
   const lists = {
     workloads: [
       object("Deployment", "dep", { owner: APP, ...template(env("new")) }),

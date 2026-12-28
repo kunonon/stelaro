@@ -22,7 +22,7 @@ afterEach(cleanup)
 
 const uid = (at: number) => `00000000-0000-4000-8000-00000000000${at}`
 
-// Makes the Pod list 4 rows from pods-0 to pods-3. Finished Pods are finished.
+// Makes the Pod list 4 rows from pods-0 to pods-3. The finished Pods are given in `finished`.
 function fourPods(finished: object[] = []) {
   const fake = fakeApi()
   const { api } = fake

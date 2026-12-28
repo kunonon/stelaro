@@ -96,8 +96,8 @@ function Container({
   // neither, there is no finished run.
   const ended = run ?? lastRun
   const shown = ended ? lastLines.of(name) : undefined
-  // A source is added only to things taken from elsewhere than the container status (Pod spec).
-  // Status items are stated on the first line.
+  // A source is added only to things taken from somewhere other than the container status (the Pod
+  // spec). The source for the status items is written on the first line.
   const items: { label: string; value: ReactNode; source?: string }[] = [
     ...(message
       ? [

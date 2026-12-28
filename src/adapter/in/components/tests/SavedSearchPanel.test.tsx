@@ -26,7 +26,7 @@ function Panel({ onClose }: { onClose: () => void }) {
 const button = (name: string) => screen.getByRole("button", { name })
 const field = () => screen.getByRole("textbox", { name: "New name for two" })
 
-it("renaming is canceled alone with Escape, and on finishing returns to that row's Rename", () => {
+it("Escape cancels only the rename, and finishing it returns focus to that row's Rename", () => {
   const onClose = vi.fn()
   render(<Panel onClose={onClose} />)
 

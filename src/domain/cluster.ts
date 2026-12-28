@@ -27,16 +27,14 @@ export interface ClusterContext {
   // Values of secret-looking options are masked as ***.
   command: string | null
   // The match value that decides whether to connect automatically on next start. Rust makes it from
-  // the source and all of the.
-  // context, cluster and user entries with a per-machine key. The screen saves it and sends it back
-  // on automatic connect (Rust compares). null without a key.
+  // the source and all of the context, cluster and user entries with a per-machine key. The screen
+  // saves it and sends it back on automatic connect (Rust compares). null without a key.
   // Rust always sends it. Omission is the same as null (so as not to add places that write
   // candidates by value).
   fingerprint?: string | null
   // The match value for manual connect. Like fingerprint, Rust makes it from the source and all of
-  // the context, cluster and user entries, but.
-  // the key is a random value only while the app is running, and is not saved. Sent back on Connect
-  // and compared with the kubeconfig Rust re-reads.
+  // the context, cluster and user entries, but the key is a random value only while the app is
+  // running, and is not saved. Sent back on Connect and compared with the kubeconfig Rust re-reads.
   // Notices if, after the candidates were read, the command, API server, proxy-url, CA, TLS
   // settings or user entry were rewritten.
   // Rust always sends it. Omission is the same as null.

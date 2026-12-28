@@ -177,9 +177,9 @@ export function logContainerNames(
 
 // The targets of one workload. Pairs are built only from containers the Pod actually has (so as not
 // to follow containers absent from old-version Pods and line up failures). taken is the pairs
-// placed in earlier groups. The same pair goes only into the earlier group, and pairs of this group
-// are added to it (so that overlapping Pods, as with a ReplicaSet and its parent Deployment, do not
-// start follows twice).
+// placed in earlier groups. The same pair goes only into the earlier group, and this group's pairs
+// are added to taken (so that overlapping Pods, as with a ReplicaSet and its parent Deployment, do
+// not start follows twice).
 export function logGroup({
   key,
   label,

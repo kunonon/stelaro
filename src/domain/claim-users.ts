@@ -46,7 +46,7 @@ export interface ClaimUse {
 
 type Rows = readonly Pick<ResourceRow, "namespace" | "object">[]
 
-// Makes it looked up from the read lists by PVC namespace and name.
+// Makes the read lists searchable by PVC namespace and name.
 export function claimUsers(
   pods: Rows,
   workloads: Rows,

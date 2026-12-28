@@ -334,7 +334,7 @@ it("a user who cannot list Namespaces, adding one with OR, reads no all-namespac
   screen.getByText("Pods is forbidden")
 })
 
-it("a search-to-end result is discarded when reselecting the kind or changing from the map, restoring the list", async () => {
+it("a search-to-end result is discarded by reselecting the same kind or changing a resource from the map, restoring the normal list", async () => {
   const { api, deleted } = fakeApi()
   api.listResources = async () => podsOf(["pods-1"], "a", true)
   api.listPage = async () => ({

@@ -384,8 +384,8 @@ export function useNodeDrain({
     result,
     // Whether the list of the eviction-sending process (queue.items) belongs to this drain.
     queued: drain !== null && queue.id === drain.id && queue.items.length > 0,
-    // Whether evictions from that Node are being sent. After sending finishes, Uncordon does not
-    // cause the remaining evictions.
+    // Whether evictions from that Node are being sent. After sending finishes, no further evictions
+    // happen even if the Node is uncordoned.
     isDraining: (node: string) => running && drain.node === node,
     // Reason it cannot start now.
     busy: running

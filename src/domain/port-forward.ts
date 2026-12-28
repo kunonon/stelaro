@@ -204,8 +204,9 @@ function hostLabel(value: string, salt = ""): string {
 
 // A per-environment host name for opening a forward (grafana.staging.localhost). Cookies are not
 // separated by port, so this keeps logins from mixing when the same app is opened in two
-// environments. Every name points to this computer. Namespaces other than default are included too.
-// Including it only on collision would let the same name point elsewhere after the other one stops.
+// environments. Every name points to this computer. For namespaces other than default, the
+// namespace name is inserted too. Including it only on collision would let the same name point
+// elsewhere after the other one stops.
 // known is the known connections. If one has the same context name but another API server, a mark
 // is added.
 export function forwardHost(

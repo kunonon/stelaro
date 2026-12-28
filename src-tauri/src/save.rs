@@ -257,8 +257,8 @@ pub enum WriteError {
     Local(String),
 }
 
-/// Writes the log of one container to file, from the first line the API returns, as the bytes
-/// arrive.
+/// Writes the log of one container to file, from the first line the API returns, keeping the bytes
+/// exactly as received.
 /// Timestamps are requested so that the message that arrives instead when the previous run has been
 /// cleaned up (which has no timestamp) is not kept as a log.
 pub async fn write_log(

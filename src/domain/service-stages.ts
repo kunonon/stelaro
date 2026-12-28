@@ -150,7 +150,8 @@ export function endpointsResult(
   const rest = backends.filter(
     ({ state }) => state !== "Ready" && !state.startsWith("Terminating"),
   )
-  // A headless name returns only Ready endpoints, so count by Services with ports only.
+  // A headless name returns only Ready endpoints, so count terminating endpoints that still serve
+  // only for Services with a port.
   const serving =
     port && count === 0 ? servingNodesOfPort(port, slices.items).length : 0
   const notes = [

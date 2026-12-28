@@ -1,6 +1,6 @@
 //! What operation on what a request is. Determined from the method and path with the same rules as
-//! the RequestInfo the API server uses for authorization.
-//! (pkg/endpoints/request/requestinfo.go in k8s.io/apiserver).
+//! the RequestInfo the API server uses for authorization (pkg/endpoints/request/requestinfo.go in
+//! k8s.io/apiserver).
 
 use serde::Serialize;
 

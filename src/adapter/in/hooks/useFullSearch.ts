@@ -58,7 +58,7 @@ export function useFullSearch(
   active = true,
 ) {
   const { fieldsOf, annotationsOf } = useListFields()
-  // fields are the items requested when reading.
+  // fields are the object fields requested when reading.
   const [run, setRun] = useState<{
     key: string
     kind: ResourceKind

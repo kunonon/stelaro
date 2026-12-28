@@ -602,7 +602,7 @@ describe("where a text with no namespace is created", () => {
     vi.useRealTimers()
   })
 
-  it("decides kinds in kinds without asking, and asks once per group/version for others after typing finishes", async () => {
+  it("decides kinds listed in scope.kinds without asking, and asks once per group/version for others after typing finishes", async () => {
     vi.useFakeTimers()
     const asked: string[] = []
     const api: Api = {

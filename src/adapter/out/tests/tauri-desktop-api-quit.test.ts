@@ -29,7 +29,7 @@ vi.mock("@tauri-apps/plugin-opener", () => ({
   revealItemInDir: vi.fn(),
 }))
 
-it("when a close request arrives, replies received then notifies, and unsubscribes when stopped", async () => {
+it("when a close request arrives, acknowledges receipt before notifying, and unsubscribes when stopped", async () => {
   const desktop = new TauriDesktopApi()
   const order: string[] = []
   const stop = await desktop.watchQuitRequests(() => {

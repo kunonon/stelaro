@@ -105,7 +105,7 @@ it("the 0.6.0 step adds new fields with defaults, search and view to tabs, and A
     theme: "dark",
     tabs: [{ target }, { target: null }],
     activeTab: 1,
-    // A field of the same name written by hand before 0.5.0 was an unknown field, so it is not
+    // A field of the same name written by hand up to 0.5.0 was an unknown field, so it is not
     // used.
     zoom: "big",
   }

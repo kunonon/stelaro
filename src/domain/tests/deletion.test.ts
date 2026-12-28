@@ -154,7 +154,7 @@ describe("lines below the question", () => {
       "Controlled by Deployment web. It may be created again.",
       "It stays until its finalizers finish: example.com/keep.",
     ])
-    // If the managed targets were fully read, do not duplicate the owner line.
+    // If the managers have been read, do not duplicate the owner line.
     const lines = notes(
       kindOf("apps", "ReplicaSet"),
       { metadata },

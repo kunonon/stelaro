@@ -135,8 +135,9 @@ export function useClusterMap(
   // Per scope, the current load and the re-reads requested when it started (counts of changes,
   // Refresh and reconnects).
   // The load on the Rust side cannot be stopped midway, so results are not discarded even when
-  // hidden. If only shown again (moving between a list or another tab, or StrictMode remounting),
-  // wait for the same load to finish (do not restart the first load from the beginning).
+  // hidden. If only shown again (switching to a list or another tab and back, or StrictMode
+  // remounting), wait for the same load to finish (do not restart the first load from the
+  // beginning).
   // If a re-read is requested after that, read once the current load finishes (do not stack loads
   // of the same scope).
   // When the scope changes, start reading without waiting for the previous scope's load, and

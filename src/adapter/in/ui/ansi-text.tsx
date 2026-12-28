@@ -51,8 +51,8 @@ function highlight(
 }
 
 // Renders one line, which may contain terminal control sequences, with colors and bold. Only the
-// text without colors goes into the DOM, so.
-// search and copying selected text give the body without color specifications.
+// text without colors goes into the DOM, so search and copying selected text give the body without
+// color specifications.
 // ranges are the ranges to highlight (positions in the body without colors). A range that spans
 // color segments is split into a mark per segment.
 // A line with neither ESC nor ranges is returned as a string without creating segments (logs have

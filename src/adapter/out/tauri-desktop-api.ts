@@ -204,8 +204,8 @@ export class TauriDesktopApi implements DesktopApi {
   }
 
   // Receives requests stopped by the Rust side (QuitGate in lib.rs) via a Channel.
-  // Replies received first, so that the Rust side can use a request with no reply as a sign that
-  // the screen is frozen.
+  // Acknowledges receipt first, so that the Rust side can use a request with no reply as a sign
+  // that the screen is frozen.
   async watchQuitRequests(onRequest: () => void): Promise<() => void> {
     const channel = new Channel<null>()
     channel.onmessage = () => {

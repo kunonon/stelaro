@@ -112,8 +112,8 @@ const nameKey = (group: string, kind: string, name: string) =>
   `${group}/${kind}/${name}`
 
 // The set of fieldSelectors for reading events. The object itself and kinds with 10 or fewer are
-// read one by name; larger kinds by kind. Filtered by name, not uid, to count events with the same
-// name but a different (or no) uid. Shown rows are decided by uid.
+// read one by one, by name; larger kinds by kind. Filtered by name, not uid, to count events with
+// the same name but a different (or no) uid. Shown rows are decided by uid.
 export function eventQueries(
   subjects: readonly EventSubject[],
 ): { kind: string; name: string | null }[] {

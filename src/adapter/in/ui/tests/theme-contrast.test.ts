@@ -532,7 +532,7 @@ it.each(
     if (!tint) throw new Error(`band class of ${name} not found`)
     const band = over(mark, read("background"), Number(tint[1]) / 100)
     expect(contrast(mark, band)).toBeGreaterThanOrEqual(3)
-    // It can be told it is a band.
+    // It is recognizable as a band.
     expect(contrast(band, read("background"))).toBeGreaterThanOrEqual(1.15)
     for (const text of [
       "foreground",

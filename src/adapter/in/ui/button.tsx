@@ -47,8 +47,8 @@ const variants = {
       "hover:border-destructive hover:bg-destructive/16 dark:hover:bg-destructive/20",
   },
   // A text link placed inside a sentence. It has no background and is underlined so as not to rely
-  // on color alone. size uses text.
-  // text has no border, so focus is dark enough to be told apart by the ring alone.
+  // on color alone. Use it with size="text".
+  // The text size has no border, so focus is dark enough to be told apart by the ring alone.
   link: {
     style:
       "underline decoration-muted-foreground underline-offset-4 focus-visible:ring-ring",

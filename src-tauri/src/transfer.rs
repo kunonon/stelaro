@@ -583,8 +583,6 @@ fn unnameable(error: &io::Error) -> bool {
         )
 }
 
-/// The reason it could not be created. Those identifiable by kind become plain text; others use the
-/// OS error text.
 /// If the innermost error is an OS error, its number. The tar crate wraps OS errors in its own
 /// errors.
 fn os_code(error: &io::Error) -> Option<i32> {
@@ -597,6 +595,8 @@ fn os_code(error: &io::Error) -> Option<i32> {
         .and_then(io::Error::raw_os_error)
 }
 
+/// The reason it could not be created. Those identifiable by kind become plain text; others use the
+/// OS error text.
 fn create_reason(error: &io::Error) -> String {
     // The tar crate wraps OS errors in its own errors. The innermost one is the OS reason.
     let mut cause: &(dyn std::error::Error + 'static) = error;
@@ -1320,9 +1320,8 @@ async fn untar(
 }
 
 /// Waits for how it ended. If the communication is cut without it arriving, fails with unreported
-/// without waiting for the output to end.
-/// (kube does not close the output even when cut, so waiting only on the output would not notice
-/// until the timeout).
+/// without waiting for the output to end (kube does not close the output even when cut, so waiting
+/// only on the output would not notice until the timeout).
 pub(crate) async fn reported(
     status: impl Future<Output = Option<Status>>,
     unreported: &str,
@@ -1556,8 +1555,8 @@ pub async fn download(
             reported(status, DOWNLOAD_UNREPORTED)
         )?;
         // If there is no sh, retry without wrapping. It can arrive in a form indistinguishable from
-        // no tar, so retry in either case.
-        // (if tar is also missing, the second attempt ends for the same reason).
+        // no tar, so retry in either case (if tar is also missing, the second attempt ends for the
+        // same reason).
         if !wrapped || !status.as_ref().is_some_and(command_missing) {
             break (stderr, status);
         }

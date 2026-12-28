@@ -34,7 +34,7 @@ function render(answers: {
 }) {
   const lists: unknown[] = []
   const charts: string[] = []
-  // While hold, keeps the chart version responses pending.
+  // While `hold` is true, keeps the chart version responses pending.
   const release: (() => void)[] = []
   const api = {
     readObjects: async (_: string, __: unknown, options: unknown) => {

@@ -34,7 +34,7 @@ interface GestureEvent extends UIEvent {
 // Dragging with a wheel click, and left-dragging with Space held, grab and move the content.
 // Every time the frame size changes, the usable content size (without padding) is reported to
 // onResize.
-// While animate, zoom changes are animated (not moved when reduced motion is set).
+// While animate is set, zoom changes are animated (not animated when reduced motion is set).
 function ZoomPane({
   scale,
   active = true,

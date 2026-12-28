@@ -79,8 +79,8 @@ type Token =
   // other words. word is the word as written (quotes removed, and the - of -a removed). bare says
   // whether it was written without quotes or -. unknownField is the x of a word searched as a
   // string because x in x=y is not a field. null otherwise. unreadable says whether it is a
-  // comparison whose right side cannot be read as a number or elapsed time (restarts>abc). word and
-  // after are used by queryHints.
+  // comparison whose right side cannot be read as a number or elapsed time (restarts>abc). word,
+  // bare, unknownField and unreadable are used by queryHints.
   | {
       type: "term"
       term: Query
@@ -718,8 +718,8 @@ export function kindNamed(
 }
 
 // The value written to kind= when a kind is chosen. Usually kind (Pod). When kinds has another kind
-// with the same name, order decides which kind means, and a different one from the chosen may open.
-// Then write the display name that refers only to that kind.
+// with the same name, the order decides which of them that name refers to, and one other than the
+// chosen kind may open. Then write the display name that refers only to that kind.
 export function writtenKind(
   kinds: readonly ResourceKind[],
   kind: ResourceKind,

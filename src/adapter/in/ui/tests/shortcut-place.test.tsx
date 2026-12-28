@@ -38,7 +38,7 @@ it("decides from the pressed element where modifier-key shortcuts are not receiv
   expect(placeOf(screen.getByText("disclosure"))).toBeNull()
 })
 
-it("keys pressed in another pane on top, and a pane hidden behind, do not receive them", () => {
+it("a layer receives neither keys pressed in another pane on top nor any key while hidden behind", () => {
   render(
     <>
       <div role="dialog" aria-label="detail">

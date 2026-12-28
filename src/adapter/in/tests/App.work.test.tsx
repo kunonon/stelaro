@@ -220,8 +220,8 @@ it("replaces the single bar with the close question while asking about Delete, a
   await chooseAction("Open first")
   write()
   fireEvent.click(button("Delete"))
-  // When it disappears, the pane closes without asking, so also write the input that will be
-  // discarded.
+  // When it disappears, the pane closes without asking, so the question also mentions the input
+  // that will be discarded.
   expect(screen.getByRole("alert").textContent).toContain(
     "discards unsaved changes",
   )

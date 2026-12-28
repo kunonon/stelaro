@@ -815,7 +815,7 @@ mod tests {
                 );
 
                 if kind == "Deployment" {
-                    // "Resume and revert" is rejected for a Deployment that is not paused; when
+                    // "Resume and roll back" is rejected for a Deployment that is not paused; when
                     // paused, both are done in one go.
                     let shown = object["spec"]["template"].clone();
                     let mut resume = sent(&shown);

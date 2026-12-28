@@ -87,7 +87,7 @@ function resolveWith(
   const intOrString =
     own["x-kubernetes-int-or-string"] === true || own.format === "int-or-string"
   const written = JSON_TYPES.includes(own.type) ? [own.type as JsonType] : null
-  // A CRD oneOf often only adds conditions to a field that has type. Branch types are matched only
+  // A CRD oneOf often only adds conditions to a field that has type. Branch types are combined only
   // when there is no type.
   const alternatives =
     branches.length > 0 && branches.every(({ types }) => types !== null)

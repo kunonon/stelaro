@@ -71,7 +71,8 @@ async function readChecks(
     links = links.flatMap(({ ref, readyExpr }) => {
       const key = fluxKey(ref)
       const check = checks.get(key)
-      // Following past a dependency decided by readyExpr does not determine whether it is ready.
+      // Following past a dependency whose readiness is decided by readyExpr does not tell whether
+      // it is ready.
       if (readyExpr || followed.has(key) || check?.state !== "found") return []
       followed.add(key)
       return expands(check.object, ref) ? upstreamOf(check.object, ref) : []

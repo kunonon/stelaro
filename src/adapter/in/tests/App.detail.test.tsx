@@ -183,7 +183,7 @@ it("logs can toggle wrapping and auto-scroll to the end, and choices carry over 
   Object.defineProperty(box, "scrollHeight", { configurable: true, value: 500 })
 
   // No wrapping by default, and it moves to the end each time a new line arrives.
-  // jsdom does not compute CSS, so check wrapping and lines by the added class names.
+  // jsdom does not compute CSS, so check wrapping and separator lines by the added class names.
   expect(pressed("Auto-scroll")).toBe("true")
   expect(box.className).not.toContain("whitespace-pre-wrap")
   act(() => logs.emit({ kind: "lines", lines: logLines("first") }))
@@ -205,7 +205,7 @@ it("logs can toggle wrapping and auto-scroll to the end, and choices carry over 
   fireEvent.click(screen.getByRole("checkbox", { name: "Wrap lines" }))
   expect(box.className).toContain("whitespace-pre-wrap")
 
-  // No lines by default. When on, each line becomes an element with an underline.
+  // No separator lines by default. When on, each line becomes an element with an underline.
   expect(checked("Line separators")).toBe(false)
   const rows = [...(box.firstElementChild?.children ?? [])]
   expect(rows.map((row) => row.textContent)).toEqual(["first", "second"])
@@ -738,7 +738,7 @@ it("when a container restarts while following, shows a divider line and re-reads
   const { listed, emit } = await followDeploymentLogs()
   const podLists = () =>
     listed.filter((entry) => entry === "c1:kube-system/pods?app=web").length
-  // Divider times are shown in the terminal's time zone, so fix the test's time zone.
+  // Divider times are shown in the local time zone, so fix the test's time zone.
   vi.stubEnv("TZ", "UTC")
   await openLogDisplay()
   fireEvent.click(screen.getByRole("checkbox", { name: "Pod names" }))
@@ -829,7 +829,7 @@ it("switching to another cluster tab with Logs open keeps following, and returni
   expect(stoppedLogs).toEqual([])
 })
 
-it("Node detail shows the kubelet Lease, filters events by kind and name, and notes that filtering", async () => {
+it("Node detail shows the kubelet Lease, filters events by kind and name, and notes how they were filtered", async () => {
   const { api, listed } = fakeApi()
   // The fake port puts a namespace on rows of every kind. Real Node rows have no namespace.
   const listResources = api.listResources

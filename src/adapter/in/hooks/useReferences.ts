@@ -95,8 +95,8 @@ const isNotSecret = <T extends Named>(
 ): reference is T & { kind: Exclude<ReferenceKind, "Secret"> } =>
   reference.kind !== "Secret"
 
-// Makes results look up by target name. Failures are reasons per target, so the whole does not
-// fail.
+// Returns the results keyed by the target's kind and name. Failures are reasons per target, so the
+// whole does not fail.
 async function checkEach<T extends Named>(
   references: readonly T[],
   check: (reference: T) => Promise<Check>,

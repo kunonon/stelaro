@@ -181,7 +181,7 @@ it("while on, Pod events reads the namespace list once and interleaves followed 
   fireEvent.click(screen.getByRole("button", { name: "Display" }))
   fireEvent.click(await screen.findByRole("checkbox", { name: "Pod events" }))
   await waitFor(() => expect(logText()).toContain("Back-off web-0"))
-  // No lines have arrived yet, so since when the logs run is unknown.
+  // No lines have arrived yet, so it is unknown how far back the logs go.
   const expired = /^The cluster keeps events for a limited time only/
   expect(screen.queryByText(expired)).toBeNull()
   expect(eventReads).toMatchObject([

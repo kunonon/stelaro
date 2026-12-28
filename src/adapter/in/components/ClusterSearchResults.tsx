@@ -98,7 +98,7 @@ export function ClusterSearchResults({
 }: ClusterSearchResultsProps) {
   const { results, reading, estimate } = search
   const section = useRef<HTMLElement>(null)
-  // The "⋯" with the opened item is removed along with the list heading.
+  // The "⋯" holding the item that opened this view is removed along with the list heading.
   useEffect(() => section.current?.focus(), [])
   // When reading finishes while Stop still has focus.
   const stop = useRef<HTMLButtonElement>(null)

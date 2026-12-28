@@ -158,7 +158,7 @@ it("not read while Node columns are hidden, the table is not shown or for other 
   expect(result.current.nodes?.columns).toEqual(["Memory"])
 })
 
-it("when Pods are rejected, reports the reason, decides no requests, and re-reads do not send only Pods", async () => {
+it("when Pods are rejected, reports the reason, leaves requests undetermined, and re-reads skip only the Pod read", async () => {
   vi.useFakeTimers()
   const { api, calls } = fakeApi({ Pod: forbidden })
   const given = columns(api)

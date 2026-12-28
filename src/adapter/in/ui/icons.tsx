@@ -253,7 +253,6 @@ export function DownloadIcon(props: IconProps) {
   return <LucideDownloadIcon aria-hidden="true" {...props} />
 }
 
-// The "⋯" at the right end of the heading. A menu of other actions.
 export function TransferIcon(props: IconProps) {
   return <ArrowUpDownIcon aria-hidden="true" {...props} />
 }
@@ -262,6 +261,7 @@ export function PanelIcon(props: IconProps) {
   return <PanelBottomIcon aria-hidden="true" {...props} />
 }
 
+// The "⋯" at the right end of the heading. A menu of other actions.
 export function MoreIcon(props: IconProps) {
   return <EllipsisIcon aria-hidden="true" {...props} />
 }

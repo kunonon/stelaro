@@ -39,7 +39,8 @@ fn accepts_exec(exec: &ExecConfig) -> bool {
             Some(VARIABLE | "AWS_DEFAULT_PROFILE")
         )
     });
-    // dropEnv is removed after env is added, so applying it would have no effect.
+    // Variables listed in dropEnv are removed after env is added, so applying the profile would
+    // have no effect.
     let dropped = exec.drop_env.iter().flatten().any(|name| name == VARIABLE);
     is_aws && !in_args && !in_env && !dropped
 }

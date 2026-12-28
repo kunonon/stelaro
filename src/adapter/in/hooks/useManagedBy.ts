@@ -108,8 +108,8 @@ export function useManagedBy({
 }: DetailContext): ManagedBySection | null {
   const start = useMemo(() => {
     const { controller, references } = ownersOf(object)
-    // If there is an owner controller, its own marks are not used (a Deployment's annotations are
-    // copied to the ReplicaSet).
+    // If there is an owner controller, the resource's own marks are not used (a Deployment's
+    // annotations are copied to the ReplicaSet).
     const clues = controller ? null : cluesOf(object)
     return { subject: subjectOf(object), controller, references, clues }
   }, [object])

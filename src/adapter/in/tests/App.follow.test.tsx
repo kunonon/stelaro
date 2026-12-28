@@ -399,7 +399,7 @@ describe("save with no response", () => {
     expect(document.activeElement?.textContent).toBe("configmaps-1")
     expect(screen.getByText(/newer write by stelaro/)).toBeTruthy()
     expect(manifestText()).toContain('resourceVersion: "2"')
-    // A save that was confirmed also goes into the saved version.
+    // A save that was confirmed also goes into the saved versions.
     fireEvent.click(button("More"))
     expect(
       (

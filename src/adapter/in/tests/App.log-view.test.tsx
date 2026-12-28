@@ -29,7 +29,8 @@ afterEach(() => {
   vi.unstubAllEnvs()
 })
 
-// A Pod whose annotation makes the container name the default. annotate changes it afterwards.
+// A Pod whose annotation makes the container given by name the default. annotate changes it
+// afterwards.
 function annotated(name: string) {
   const fake = fakeApi()
   const base = fake.api.getResource

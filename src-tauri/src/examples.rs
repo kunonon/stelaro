@@ -189,7 +189,7 @@ fn holds_environment(path: &[String]) -> bool {
 }
 
 /// Whether it is the name of a field whose value should not be written in plain text. The same
-/// rules as SECRET_NAME in the UI's manifest.ts, plus HTTP authentication headers.
+/// rules as SECRET_NAME in the UI's secret-values.ts, plus HTTP authentication headers.
 pub(crate) fn is_secret_name(name: &str) -> bool {
     // The shell's working directory.
     if matches!(name, "PWD" | "OLDPWD") {

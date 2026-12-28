@@ -33,7 +33,7 @@ const paused = (index: number, reason = "CanaryPauseStep") => ({
 })
 const of = (status?: object, spec?: object) => {
   const value = argoRolloutOf(rollout(status, spec), null)
-  if (!value) throw new Error("is not judged to be a Rollout")
+  if (!value) throw new Error("not recognized as a Rollout")
   return value
 }
 const states = (value: ReturnType<typeof of>) =>
@@ -331,6 +331,6 @@ it("lists only AnalysisRuns this Rollout created, newest first, with step and nu
   })
 })
 
-it("is null for other Rollouts of Argo Rollouts", () => {
+it("is null for a Rollout kind that does not belong to Argo Rollouts", () => {
   expect(argoRolloutOf({ ...rollout(), apiVersion: "x/v1" }, null)).toBeNull()
 })

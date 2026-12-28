@@ -155,7 +155,7 @@ const START_TIMEOUT: Duration = Duration::from_secs(180);
 /// connection failures to the registry are cured this way).
 const PULL_RETRY_GRACE: Duration = Duration::from_secs(30);
 
-/// The number of consecutive Pod read failures allowed.
+/// The number of consecutive Pod read failures at which the wait ends with an error.
 const POLL_FAILURES_ALLOWED: u32 = 3;
 
 /// Connects input and allocates a terminal (TTY).
@@ -302,9 +302,8 @@ pub(crate) fn pods_request(namespace: &str) -> Request {
 }
 
 /// Connects the terminal WebSocket. Sends the request with the same steps as kube's Api::exec and
-/// Api::attach.
-/// (kube-client 5.2.0 api/subresource.rs:678-683,726-738) and runs the communication loop with our
-/// own Process.
+/// Api::attach (kube-client 5.2.0 api/subresource.rs:678-683,726-738) and runs the communication
+/// loop with our own Process.
 /// The request goes through the same Client layers (Recorder), so the Operation Log records are the
 /// same as when using kube's functions.
 async fn connect(
@@ -476,9 +475,9 @@ impl Process {
     }
 
     /// Waits for the communication task to finish. Closes the input and discards the senders of
-    /// output, Status and size before waiting.
-    /// (same order as kube's AttachedProcess::join so the task does not block on unread output).
-    /// Dropping it after waiting has started does not abort the task.
+    /// output, Status and size before waiting (same order as kube's AttachedProcess::join so the
+    /// task does not block on unread output). Dropping it after waiting has started does not abort
+    /// the task.
     pub async fn join(mut self) -> Result<(), String> {
         if let Some(stdin) = self.stdin.as_mut() {
             let _ = stdin.shutdown().await;
@@ -1990,7 +1989,7 @@ mod tests {
         )
         .await
         .unwrap();
-        // While output is flowing, paste about 10 KB at once. Well larger than kube's input/output
+        // While output is flowing, paste about 1 MB at once. Well larger than kube's input/output
         // handoff (1 KB).
         let paste = format!(
             "yes | head -n 100000\r{}echo paste-$((1+1))\r",

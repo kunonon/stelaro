@@ -84,7 +84,7 @@ it("shows the reason when events cannot be read, keeping the table read before",
   expect(screen.queryByText("Loading events…")).toBeNull()
 })
 
-it("writes it as is when there is no reason, without repeating the summary sentence or using the failure color", () => {
+it("says so plainly when there is no reason, without repeating the summary sentence or using the failure color", () => {
   show({
     reason: {
       summary: "Ready is False. No reason was given.",

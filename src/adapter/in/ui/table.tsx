@@ -141,7 +141,7 @@ function Table({
 // The element that handles vertical scrolling. Placed outside the tables when several tables are
 // laid out in one scroll.
 // The VirtualTableBody inside decides the visible range relative to this element.
-// The focusable tables inside behave as one group. There is one Tab stop for the whole group, and.
+// The focusable tables inside behave as one group. There is one Tab stop for the whole group, and
 // keys such as arrows move across tables (so that a search result of tables per kind can be exited
 // with one Tab).
 function TableScrollArea({

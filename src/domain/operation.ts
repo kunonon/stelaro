@@ -65,10 +65,10 @@ export interface Operation {
   // Size of the received response body (bytes). Null if not finished. 0 for requests upgraded to
   // WebSocket.
   bytes: number | null
-  // Why it failed. canceled when canceled without waiting for a response. A sentence saying so when
-  // cut off by timeout before the response arrived. closed before the end of the response when cut
-  // off while reading the body, whether by timeout or cancellation. Cancellation versus failure is
-  // distinguished by canceled, not by this text.
+  // Why it failed. cancelled when canceled without waiting for a response. A sentence saying so
+  // when cut off by timeout before the response arrived. closed before the end of the response when
+  // cut off while reading the body, whether by timeout or cancellation. Cancellation versus failure
+  // is distinguished by cancelled, not by this text.
   error: string | null
   // Whether the operation was canceled (such as when the screen was closed). Rust, which knows the
   // reason, decides. A timeout is not a cancellation.

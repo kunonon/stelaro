@@ -208,9 +208,9 @@ function SheetContent({
         data-slot="sheet-overlay"
         // It starts drawing in the open state, so it enters with a CSS animation and exits with
         // data-ending-style.
-        // Pressing moves focus to a focusable element surrounding the pane (the tab content), and
-        // after closing it does not return to the element before opening.
-        // Pressing does not move focus.
+        // By default, pressing would move focus to a focusable element surrounding the pane (the
+        // tab content), and closing would then not return to the element focused before opening.
+        // So keep a press from moving focus.
         onMouseDown={(event) => event.preventDefault()}
         className="fixed inset-0 z-50 bg-black/40 transition-opacity duration-200 animate-in fade-in-0 data-ending-style:opacity-0 motion-reduce:animate-none motion-reduce:transition-none"
       />

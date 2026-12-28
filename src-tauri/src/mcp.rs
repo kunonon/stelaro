@@ -371,8 +371,8 @@ impl Server {
         None
     }
 
-    /// Whether the number of requests within WINDOW has not yet reached the limit. If not, count
-    /// it.
+    /// Whether the number of requests within WINDOW is still below the limit. If it is, count this
+    /// request.
     fn admits(&self, now: Instant) -> bool {
         let mut recent = self.recent.lock().unwrap();
         while recent

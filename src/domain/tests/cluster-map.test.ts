@@ -311,7 +311,7 @@ it("one scaled to 0 is idle, and omitted replicas counts as 1", () => {
   ])
 })
 
-it("Pods of an unlisted kind that only finished are summed as completed or failed, counted when none running", () => {
+it("finished Pods owned by an unlisted kind are summarized as completed or failed, and their failures count only when no Pod is running", () => {
   const rollout = owned("Rollout", "canary", "r1")
   const summaryOf = (...pods: MapPod[]) =>
     healthsOf({ pods: pods.map((entry) => ({ ...entry, owner: rollout })) })
@@ -1200,8 +1200,8 @@ it("the reason nothing was read prefers rejected kinds, and this failure while t
     "failed to read Pod in team-a: Pod is forbidden",
   )
   expect(allRefused(mixed)).toBe(false)
-  // Even if only the group list and Argo CD are another reason, the map contents do not grow by
-  // re-reading.
+  // Even if only the group list and Argo CD failed for a different reason, re-reading adds nothing
+  // to the map.
   expect(
     allRefused(
       data({
@@ -2176,7 +2176,7 @@ it("returns the still-unknown parts of a map arriving stage by stage", () => {
   })
 })
 
-it("adds the red reason to the count: a stopped Deployment is stalled even if counts match, else replica failure", () => {
+it("adds the red reason to the count: a stopped Deployment shows stalled even if counts match, and a ReplicaSet shows replica failure", () => {
   const failed = (kind: string, type: string, status: string) =>
     healthsOf({
       workloads: [

@@ -146,7 +146,7 @@ it("uses series, lastTimestamp, firstTimestamp then eventTime for time", () => {
   expect(eventTimeOf({ eventTime: "d", lastTimestamp: null })).toBe("d")
 })
 
-it("reads children one by name up to 10 of a kind, and by kind from 11", () => {
+it("reads children one at a time by name up to 10 of a kind, and by kind from 11", () => {
   const pods = (count: number) => [
     subject("ReplicaSet", "web-1", "rs", "apps"),
     ...Array.from({ length: count }, (_, at) =>

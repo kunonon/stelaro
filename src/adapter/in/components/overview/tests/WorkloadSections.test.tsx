@@ -80,7 +80,7 @@ it("says it has stopped only when stalled, and otherwise only adds a button to t
   ).toBeTruthy()
 })
 
-it("shows the reason instead of the table when revisions or Pods are unreadable, keeping the verdict; loads meanwhile", () => {
+it("shows the reason instead of the table when revisions or Pods are unreadable, keeping the verdict, and shows loading while reading", () => {
   const { rerender } = render(
     rollout({ grouped: false, error: "replicasets is forbidden" }),
   )

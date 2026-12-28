@@ -119,9 +119,8 @@ const openXterm: OpenRenderer = (
   })
   let disposed = false
   // For received keys, none of keydown, keypress or keyup is sent to the shell. The operation
-  // happens once on keydown, and.
-  // the default is stopped so that it does not stack with the webview's default paste and paste
-  // twice.
+  // happens once on keydown, and the default is stopped so that it does not stack with the
+  // webview's default paste and paste twice.
   terminal.attachCustomKeyEventHandler((event) => {
     const { clipboard, onLeave } = place()
     const action = terminalKeyAction(

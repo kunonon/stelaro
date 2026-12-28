@@ -63,8 +63,8 @@ const member = (name: string, extra: Partial<WorkloadPod> = {}) =>
 const table = () =>
   ({ columns: [], rows: [], truncated: false }) as ResourceTable
 
-// The screen after the lists requested on open have arrived. Passing more returns it still in the
-// before-arrival state.
+// The screen after the lists requested on open have arrived. Passing `first` returns it still in
+// the before-arrival state.
 function show(pods: WorkloadPod[], first?: Partial<DetailWorkContext>) {
   const old = table()
   const fresh = table()

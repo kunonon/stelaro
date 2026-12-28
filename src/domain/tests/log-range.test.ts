@@ -211,7 +211,7 @@ it("does not change the position of targets with no lines in the range, and cont
   })
 })
 
-it("also adds the number of lines before where re-reading enters, and does not count lines that dropped out", () => {
+it("also counts the earlier lines that fall within the part to be re-read, and not those that fell out of it", () => {
   const items = ["2.6", "2.7"].map(
     (second): RangeItem => ({
       run: "a",

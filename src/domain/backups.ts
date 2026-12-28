@@ -96,8 +96,8 @@ export interface ScheduleLine {
   filters: string[]
   // Among Backups that can be decided to include this namespace, the last one Completed.
   completed: { name: string; at: string } | null
-  // The sentence when there is no completed. When there is one, a caveat that it cannot be refused
-  // (empty if none).
+  // The sentence when there is no completed. When there is one, a caveat that it may not be the
+  // latest (empty if none).
   completedNote: string
   failures: BackupFailure | null
   // The number of Backups where inclusion cannot be decided.

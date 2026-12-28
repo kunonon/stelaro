@@ -43,7 +43,7 @@ const isNode = (involved: Record<string, unknown>): boolean =>
   apiGroupOf(text(involved.apiVersion)) === NODE_KIND.group &&
   text(involved.kind) === NODE_KIND.kind
 
-// As kubectl does, grouped events use the series count, old ones count, or 1 if neither.
+// As kubectl does, grouped events use series.count, the old form uses count, or 1 if neither.
 function occurrences(event: Record<string, unknown>): number {
   const found = record(event.series).count ?? event.count
   return typeof found === "number" && found > 0 ? found : 1

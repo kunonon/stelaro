@@ -7900,8 +7900,6 @@ function DetailPane({
                     signInRequired,
                     options: logOptions,
                     onOptionsChange: onLogOptionsChange,
-                    // Restart only those that failed. For child Pods, also re-read the list to pick
-                    // up replaced Pods.
                     dock: {
                       disabled:
                         logs.view.reading.value !== "latest"
@@ -7935,6 +7933,8 @@ function DetailPane({
                         }}
                       />
                     ),
+                    // Restart only those that failed. For child Pods, also re-read the list to pick
+                    // up replaced Pods.
                     onRetry: () => {
                       logs.retry()
                       logs.others.refresh()

@@ -1,7 +1,8 @@
 //! The single path for changing the cluster. It holds the destination, the classification of
 //! rejections, the uid check, and the PATCH and DELETE commands. Create and replace
 //! (cluster::apply), and later features that add dedicated commands, also send through send. Every
-//! write is sent only once (retry is what does not retry).
+//! write is sent only once (see the retry module: kube's own retry is off and only reads are
+//! retried).
 
 use std::sync::atomic::{AtomicBool, Ordering};
 

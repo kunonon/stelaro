@@ -24,7 +24,7 @@ export function startRecreation(
 }
 
 // The body of a copy. namespace is null for kinds without one.
-// sameName is whether to create in the same place as the original. It cannot be created with the
+// samePlace is whether to create in the same place as the original. It cannot be created with the
 // same name, so the name is changed.
 export function startCopy(
   object: unknown,

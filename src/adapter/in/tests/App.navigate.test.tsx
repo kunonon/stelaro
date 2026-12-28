@@ -401,7 +401,7 @@ it("returning after deletion moves focus inside the pane to the title and does n
   expect(document.activeElement).toBe(other)
 })
 
-it("leaving while deleting a Pod asks that the result will be lost; on failure withdraws it and gives the reason", async () => {
+it("leaving while deleting a Pod asks, warning that the result will not be shown; on failure withdraws it and gives the reason", async () => {
   const reply = await startDeletion()
   const note =
     "The pod is still being deleted, and the result will not be shown here if you leave. Leave this resource?"

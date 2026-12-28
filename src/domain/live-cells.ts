@@ -16,8 +16,8 @@ export const isElapsedColumn = (table: ResourceTable, name: string) =>
   (table.elapsedColumns?.includes(name) ?? false)
 // An elapsed time inside a cell, like "3 (5m ago)" in Restarts.
 const AGO = /\((\w+) ago\)/
-// The difference allowed up to here between Age calculated from the creation time and the read
-// text.
+// The largest difference tolerated between the Age calculated from the creation time and the text
+// as read.
 const SKEW_SECONDS = 10
 
 // Seconds of the smallest unit in the text. 1 hour for 3d8h.
@@ -65,8 +65,8 @@ function ageOf(
     : null
 }
 
-// The time elapsed counting ends at. The clock (now) advances only every 10 seconds, so if some row
-// was read after it, advance to that read time.
+// The time up to which elapsed times are counted. The clock (now) advances only every 10 seconds,
+// so if some row was read after it, advance to that read time.
 export const listNow = (
   table: ResourceTable,
   readAt: number | null,

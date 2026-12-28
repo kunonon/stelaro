@@ -321,7 +321,7 @@ it("Upgrade reports if the PDB kind cannot be found, and says nothing on cluster
   expect(await notesOf({ kinds: [] })).toEqual([])
 })
 
-it("Upgrade reads all Pods once over 5 cordoned Nodes, and does not count on a cut-off list", async () => {
+it("Upgrade reads all Pods once over 5 cordoned Nodes, and counts nothing from a cut-off list", async () => {
   const names = ["n1", "n2", "n3", "n4", "n5", "n6"]
   const world = nodeWorld({
     pods: [

@@ -136,8 +136,8 @@ export interface ArgoCdModel {
   marks: Map<string, ArgoMark[]>
 }
 
-// Maps Argo CD health to the map state. Missing (not created yet) is preparing, and.
-// Suspended and Unknown are treated the same as having no Pods to run.
+// Maps Argo CD health to the map state. Missing (not created yet) is preparing, and Suspended and
+// Unknown are treated the same as having no Pods to run.
 // It is a Map so that looking up an Object.prototype key such as constructor still falls back to
 // the default.
 const ARGO_HEALTH = new Map<string, Health>([
@@ -308,9 +308,8 @@ function revisionsAt(holder: unknown, from: unknown): RevisionAt[] {
 }
 
 // The revisions used for comparison. The sources are taken from the copy at comparison time
-// (status.sync.comparedTo). Combining with.
-// the current spec's sources would point to commits of another repository between changing the
-// source and the next comparison.
+// (status.sync.comparedTo). Combining with the current spec's sources would point to commits of
+// another repository between changing the source and the next comparison.
 export function comparedRevisions(app: unknown): RevisionAt[] {
   const sync = record(record(record(app).status).sync)
   return revisionsAt(sync, sync.comparedTo)
@@ -734,8 +733,8 @@ export function buildArgoCd(data: ArgoCdData | null): ArgoCdModel | null {
   return { applications, appSets, projects, marks }
 }
 
-// An Application's project. AppProject is placed in Argo CD's namespace (usually argocd), and.
-// is also referred to by name from Applications in other namespaces.
+// An Application's project. AppProject is placed in Argo CD's namespace (usually argocd), and is
+// also referred to by name from Applications in other namespaces.
 export function projectOf(
   model: ArgoCdModel,
   app: ApplicationNode,

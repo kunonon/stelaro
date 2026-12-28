@@ -104,7 +104,7 @@ const done = (holdId: number | null) => ({
   holdId,
 })
 
-it("releases the arrived registration if Read-only is set while creating, as told that it will remain", async () => {
+it("releases the registration that arrives if Read-only is set while creating, consistent with having said the Pod will remain", async () => {
   let answer = () => {}
   const { result, rerender, api } = render(
     () =>

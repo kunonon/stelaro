@@ -12,8 +12,7 @@ import type { OpenRelated } from "@/adapter/in/hooks/useDetailSections"
 import { validityOf } from "@/domain/certificate"
 import { plural } from "@/domain/plural"
 
-// The number of certificates known to be unusable or becoming unusable. Those merely unread are not
-// counted.
+// The number of problems known to make a certificate unusable. Those merely unread are not counted.
 const problemsOf = (
   check: CertificateCheck,
   uncovered: readonly string[],

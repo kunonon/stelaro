@@ -41,7 +41,7 @@ pub enum Probe {
     ListeningPorts,
     /// Usage and inodes per mount point.
     DiskUsage { paths: Vec<String> },
-    /// The number of periods throttled by the CPU limit, twice with CPU_INTERVAL between.
+    /// The number of periods throttled by the CPU limit, read twice, 5 seconds apart.
     CpuThrottling,
 }
 

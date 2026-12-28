@@ -534,7 +534,7 @@ it("says so when filtering and cluster selection leave nothing that matches", ()
   const show = screen.getByLabelText("Show operations")
   fireEvent.change(show, { target: { value: "changes" } })
   expect(rows()).toHaveLength(1)
-  // Can be told apart from a Delete of the same DELETE.
+  // Distinguishable from Delete, although both send the same DELETE.
   expect(within(rows()[0]).getByText("Kill")).toBeTruthy()
   fireEvent.change(show, { target: { value: "failed" } })
   expect(screen.getByText("No operations match the filter")).toBeTruthy()

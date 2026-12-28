@@ -838,7 +838,7 @@ it("splits the number of lines kept per workload, so that the chattier one does 
   ])
 })
 
-it("does not count pairs entirely in an earlier workload when allotting lines kept, since they hold no lines", async () => {
+it("does not count a workload whose pairs are all in an earlier workload when allotting lines kept, since it holds no lines", async () => {
   const { api, started, emit } = fakeLogs()
   const { result } = renderGroups(
     api,

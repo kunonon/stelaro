@@ -345,7 +345,8 @@ it("moving tabs while editing YAML hides the pane; returning shows the selected 
 it("Pod rows are colored by Status, in all-kinds search results too", async () => {
   const { api } = fakeApi()
   const base = api.listResources
-  // fields are passed per kind, so look only at the three: filter and namespace.
+  // fields are passed per kind, so look only at the first three: the two selectors (field and
+  // label) and the namespace.
   api.listResources = async (connectionId, kind, ...selectors) =>
     kind.plural === "pods" &&
     selectors.slice(0, 3).every((selector) => !selector)

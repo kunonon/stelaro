@@ -77,7 +77,7 @@ it("reports once when stopped, and on resume also reports failures that increase
   expect(notified[1]).toEqual(["1 new failure in dev", "Pod shop/web"])
 })
 
-it("reports on the heading after 3 failed reads, restores it on success, and stops the implementation on quit", async () => {
+it("reports on the heading after 3 failed reads, restores it on success, and also stops the implementation when the watch is stopped", async () => {
   const { store, runs, stop, of } = await watching()
   for (const expected of [
     undefined,

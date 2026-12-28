@@ -189,7 +189,7 @@ it("writes keys in the aria-keyshortcuts form, and leaves it empty on an OS with
   expect(keyText("terminal.copy", "macos")).toBe("")
 })
 
-it("matches the notation shown to the OS, and omits keystrokes that only cover layout differences", () => {
+it("matches the on-screen notation to the OS, and omits keystrokes that only cover layout differences", () => {
   expect(keyLabels("app.goTo", "macos")).toEqual(["⌘P"])
   expect(keyLabels("app.goTo", "linux")).toEqual(["Ctrl+Shift+P"])
   expect(keyLabels("app.back", "windows")).toEqual(["Alt+←"])

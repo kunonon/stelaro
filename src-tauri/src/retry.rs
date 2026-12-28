@@ -1,7 +1,7 @@
 //! The layer that waits and retries reads only.
 //! The default kube retry retries 429, 503 and 504 without looking at the method. It applies to
 //! writes too, so they could be sent even after switching to Read-only. So kube's retry is turned
-//! off (build_client), and only reads that are known to be safe to deliver once are retried here.
+//! off (build_client), and only reads known to be harmless to send again are retried here.
 //! Receiving a 429 is reported outward for both reads and writes. A 429 on Pod eviction, however,
 //! means the PodDisruptionBudget does not allow it rather than congestion, so it is not reported.
 

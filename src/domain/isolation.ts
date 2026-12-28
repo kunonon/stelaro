@@ -106,8 +106,8 @@ const sentence = (reason: string) =>
 
 // The labels removed by the two ways of isolating. traffic removes only from the Service, owner
 // also removes from workload management. Among the sets that meet the goal, picks the one with the
-// fewest newly matching targets, then NetworkPolicies left, then PodDisruptionBudgets left, then
-// labels removed.
+// fewest newly matching targets, then NetworkPolicies that stop applying, then PodDisruptionBudgets
+// that stop applying, then labels removed.
 export function isolationPlans(
   labels: Record<string, string>,
   owner: IsolationOwner,
@@ -117,7 +117,7 @@ export function isolationPlans(
     traffic: { blocked },
     owner: { blocked },
   })
-  // A Service may remain that was meant to be removed.
+  // A Service that was not listed may still select the Pod thought to be isolated.
   const gap = listedNote("Services", reads.services)
   if (reads.services.items === null || gap) return both(sentence(gap))
   const items: SelectorReads = {

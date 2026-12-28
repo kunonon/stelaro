@@ -399,7 +399,7 @@ export interface TabTitle {
 }
 
 // Returns names of connected tabs, keyed by tab ID. Headings shorten long EKS and GKE context names
-// (the part identifying the cluster is at the end, so truncating the end looks the same).
+// (the part identifying the cluster is at the end, so truncating the end makes them look the same).
 // Connections with a chosen AWS profile add its name. Only when two or more tabs would have the
 // same heading, add the API server host to heading and full text. The host is the API server read
 // from kubeconfig at connect. If hosts match or cannot be read, add numbers. Numbers are decided by

@@ -72,8 +72,7 @@ export function useFieldExamples(
     latest.current++
     setShown(null)
   }
-  // before is an example that has been read partway. It is kept during a re-read and when the
-  // re-read fails.
+  // before holds the examples read so far. It is kept during a re-read and when the re-read fails.
   const read = (
     kind: ResourceKind,
     target: ExampleTarget,

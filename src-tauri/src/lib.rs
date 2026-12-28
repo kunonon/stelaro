@@ -349,7 +349,7 @@ fn unlocked_connection<'a>(
     Ok(connection)
 }
 
-/// A connection that may change the destination to. The Read-only, expiry and scope decisions go
+/// A connection that may change the destination `to`. The Read-only, expiry and scope decisions go
 /// only through here.
 fn writable_connection<'a>(
     table: &'a ConnectionTable,
@@ -390,7 +390,7 @@ struct Transfer {
 }
 
 impl Transfer {
-    /// Cuts off. If reason is None it is a cancellation (sends Canceled), if Some it is sent as a
+    /// Cuts off. If reason is None it is a cancellation (sends Cancelled), if Some it is sent as a
     /// failure with that reason (same as the terminal's stop). Working files are removed when the
     /// task is dropped (or, if extraction is in progress, when extraction stops). The download
     /// record also remains until the working directory has been removed. If what was received had
@@ -550,8 +550,8 @@ impl Connections {
             .ok_or_else(|| CONNECTION_NOT_FOUND.to_owned())
     }
 
-    /// A Client for operations that do not change the cluster. Download and port forwarding, which
-    /// only read with exec, use this too. The lock is held only while cloning the Client, not
+    /// A Client for operations that do not change the cluster. Download, which only reads with
+    /// exec, and port forwarding use this too. The lock is held only while cloning the Client, not
     /// during communication.
     fn client(&self, connection_id: &str) -> Result<kube::Client, String> {
         client_of(&self.clients, connection_id)
@@ -1528,8 +1528,8 @@ async fn get_resource(
     read::resource(&client, &target).await
 }
 
-/// Reads the last lines lines of a Pod container's log just once. With previous, reads the run that
-/// ended just before.
+/// Reads the last `lines` lines of a Pod container's log just once. With previous, reads the run
+/// that ended just before.
 #[tauri::command]
 #[allow(clippy::too_many_arguments)]
 async fn read_log_tail(
@@ -1789,7 +1789,7 @@ async fn download_from_pod(
     )
 }
 
-/// Cuts off a transfer. The end (Canceled) is sent to the UI only once. If what was received had
+/// Cuts off a transfer. The end (Cancelled) is sent to the UI only once. If what was received had
 /// already been moved to the destination, an End reporting where it was placed, not a cancellation,
 /// has already arrived.
 #[tauri::command]
@@ -2270,8 +2270,8 @@ fn start_download(
 }
 
 /// Writes logs to a file. With one source, places one file at destination/name; with two or more,
-/// places one file per set in the folder destination/name. Those that could not be read are
-/// reported with warning.
+/// places one file per Pod and container pair in the folder destination/name. Those that could not
+/// be read are reported with warning.
 #[tauri::command]
 #[allow(clippy::too_many_arguments)]
 async fn save_logs(
@@ -4762,7 +4762,7 @@ mod tests {
             .lock()
             .unwrap()
             .iter()
-            // Cancellation of a transfer (canceled) is also an end notice.
+            // Cancellation of a transfer (cancelled) is also an end notice.
             .filter(|event| event["kind"] == "end" || event["kind"] == "cancelled")
             .cloned()
             .collect()
@@ -5055,8 +5055,8 @@ mod tests {
             .await;
 
             assert_eq!(uploaded, Err(refused.to_owned()));
-            // What was checked is the 1 time after passing the check before sending (the empty
-            // archive).
+            // Writability was checked exactly once, after the check before sending (the empty
+            // archive) had passed.
             assert_eq!(checks.load(Ordering::SeqCst), 1);
             // The actual tar -x request is not sent.
             let sent =
@@ -5537,7 +5537,7 @@ mod tests {
                 download_events,
             )
             .unwrap();
-            notified(&mut sending, "the upload under test").await;
+            notified(&mut sending, "the actual upload").await;
             let archive = connections.workspace.get().unwrap().upload_archive(upload);
             // It is in the middle of sending, so the created archive exists.
             assert!(archive.exists());
@@ -5701,7 +5701,7 @@ mod tests {
                 Channel::new(|_| Ok(())),
             )
             .unwrap();
-            notified(&mut sending, "the upload under test").await;
+            notified(&mut sending, "the actual upload").await;
             let workspace = connections.workspace.get().unwrap();
             let archive = workspace.upload_archive(upload);
             // It is in the middle of sending, so the created archive exists.
@@ -5766,7 +5766,7 @@ mod tests {
                 channel,
             )
             .unwrap();
-            notified(&mut sending, "the upload under test").await;
+            notified(&mut sending, "the actual upload").await;
             let archive = connections.workspace.get().unwrap().upload_archive(upload);
             // It is in the middle of sending, so the created archive exists.
             assert!(archive.exists());
@@ -6489,8 +6489,8 @@ mod tests {
             tokio::time::sleep(std::time::Duration::from_secs(1)).await;
         }
         assert!(response.is_some(), "no response through the forward");
-        // Counts open connections and returns the count when closed. Wait for the cleanup of the
-        // earlier requests to finish before counting.
+        // Open connections are counted, and the count goes back down when they close. Wait for the
+        // cleanup of the earlier requests to finish before counting.
         let count = || connections.port_forwards.list()[0].tcp_connections;
         let settle = |want: u32| async move {
             for _ in 0..100 {
@@ -6913,8 +6913,9 @@ mod tests {
         assert!(!answer.contains("stelaro-pf-renewed"), "{answer}");
         forwarder.abort();
 
-        // Read the same way, a response arrives from a portforward newly opened to the recreated
-        // Pod (so the check above did not pass because of how it reads).
+        // Read the same way, a response does arrive from a portforward newly opened to the
+        // recreated Pod. This rules out that the check above passed only because of how the
+        // response is read.
         let mut forwarder = pods.portforward(name, &[8080]).await.unwrap();
         let mut upstream = forwarder.take_stream(8080).unwrap();
         upstream.write_all(b"GET / HTTP/1.0\r\n\r\n").await.unwrap();

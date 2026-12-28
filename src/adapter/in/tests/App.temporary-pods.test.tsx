@@ -282,7 +282,7 @@ async function openNodeTerminal(fake: Fake) {
   fireEvent.click(await screen.findByRole("tab", { name: "Terminal" }))
 }
 
-it("a Node's Terminal shows the contents, creates a Pod, connects and deletes on exit; others' Pods cannot be", async () => {
+it("a Node's Terminal shows the contents, creates a Pod, connects and deletes on exit; others' Pods cannot be deleted", async () => {
   const fake = fakeApi()
   const asked: unknown[] = []
   fake.api.readObjects = async (_connectionId, kind, options) => {

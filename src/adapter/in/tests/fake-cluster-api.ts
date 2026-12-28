@@ -976,7 +976,7 @@ export function fakeApi() {
 // A new tab opens Read-only, so by default make it Writable with the tab's button and wait until
 // the delivered table switches it (there is nothing to close, so no question is asked). Tests
 // starting Read-only pass writable: false.
-// Make your own permissions those of a read-only cluster
+// Makes a cluster where your own permissions allow only reading.
 export const canOnlyRead = (api: ClusterApi) => {
   api.ownRules = async () => ({
     kind: "read",

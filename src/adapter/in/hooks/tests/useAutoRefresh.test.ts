@@ -89,8 +89,8 @@ it("if the interval passed while hidden, re-reads once on becoming visible witho
 
   show()
   expect(refresh).toHaveBeenCalledTimes(1)
-  // No end-of-read is scheduled, so nothing is read when the interval comes (no read booking
-  // remains)
+  // Nothing was booked when the read finished, so nothing is read when the interval comes (no read
+  // booking remains)
   await advance(AUTO_REFRESH_MS * 2)
   expect(refresh).toHaveBeenCalledTimes(1)
 })

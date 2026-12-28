@@ -15,9 +15,8 @@ const UNCOUNTED = ["", "name", "kind", "label"]
 const AGO = /\(\w+ ago\)/
 
 // Columns with repeated values. Returns only those whose number of distinct values is at most half
-// the row count. Elapsed-time columns, and.
-// columns with attached elapsed time such as Restarts "3 (5m ago)", change just with time, so they
-// are not counted.
+// the row count. Elapsed-time columns, and columns with attached elapsed time such as Restarts
+// "3 (5m ago)", change just with time, so they are not counted.
 export function countableColumns(table: ResourceTable): string[] {
   return availableColumns(table).filter((column) => {
     if (UNCOUNTED.includes(fieldKey(column)) || isElapsedColumn(table, column))

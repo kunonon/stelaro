@@ -100,7 +100,7 @@ it("asks, showing the name, when the destination has the same name, answered wit
   expect(onCancel).toHaveBeenCalledTimes(1)
 })
 
-it("shows the first 5 and the remaining count when more than 5 names are the same", () => {
+it("shows the first 5 and the remaining count when more than 5 names already exist", () => {
   show({
     status: "confirming",
     direction: "upload",

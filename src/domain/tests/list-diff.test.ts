@@ -42,7 +42,7 @@ it("compares values excluding elapsed time, and returns the previous values of c
         ["Restarts", "3"],
       ],
     ],
-    // Gaining a period during which there was no value counts as a change.
+    // A duration appearing where there was no value counts as a change.
     [
       "3",
       [

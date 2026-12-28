@@ -77,7 +77,7 @@ const volumeLines = (uses: readonly ReferenceUse[]): FreshnessLine[] =>
     ? [NOT_COMPARED]
     : []
 
-// The lines for one reference of one Pod. uses passes only the places that use that reference.
+// The lines for one reference of one Pod. uses must hold only the places that use that reference.
 // Containers with the same result are merged.
 export function podFreshness(
   uses: readonly ReferenceUse[],
@@ -122,8 +122,8 @@ export function podFreshness(
 const wayOf = ({ container, delivery }: ReferenceUse) =>
   `${delivery} ${container?.name}`
 
-// Lines grouped by the count of Pods underneath. unowned are those that cannot be confirmed to be
-// Pods of this workload, counted separately rather than silently dropped.
+// Lines that summarize the Pods underneath as counts. unowned are those that cannot be confirmed to
+// be Pods of this workload, counted separately rather than silently dropped.
 // usesOf is a function that looks up from a Pod the places using this reference. When comparing the
 // same Pod repeatedly, pass one that returns already extracted values.
 export function podsFreshness(

@@ -254,8 +254,8 @@ mod tests {
         }
     }
 
-    /// Watches until something is sent reads times or it stops. Returns what was sent and the
-    /// request paths.
+    /// Watches until something has been sent `reads` times or it stops. Returns what was sent and
+    /// the request paths.
     async fn watched(
         namespace: Option<&str>,
         reads: usize,

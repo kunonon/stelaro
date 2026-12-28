@@ -35,7 +35,7 @@ function setup(tabs: ConnectedTab[], value: string | null) {
   return { onChange, select, options }
 }
 
-it("can choose showing the connection name and Read-only, Writable, or unread", () => {
+it("can be selected, showing the connection name and Read-only, Writable, or unread", () => {
   const { onChange, select, options } = setup(TABS, "tab-1")
   expect(options).toEqual([
     "dev (Read-only)",

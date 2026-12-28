@@ -197,7 +197,7 @@ pub(crate) fn runs_in_pod(target: &str) -> bool {
 }
 
 /// error text of a canceled operation. Whether it was canceled is not decided by this text; it is
-/// conveyed to the UI by the record's canceled.
+/// conveyed to the UI by the record's `cancelled` field.
 pub(crate) const CANCELLED: &str = "cancelled";
 
 /// Error type returned by the layers of the kube Client (same as tower's BoxError).
@@ -277,10 +277,10 @@ pub struct Operation {
     /// Size of the received response body (bytes). None if not finished. 0 for requests switched to
     /// WebSocket.
     pub bytes: Option<u64>,
-    /// Reason for failure. Canceled when canceled without waiting for the response. When cut off by
-    /// timeout before the response arrived, a message saying so. When cut off while reading the
-    /// body, closed before the end of the response, whether timed out or canceled. Cancellation and
-    /// failure are told apart by canceled, not by this text.
+    /// Reason for failure. CANCELLED when canceled without waiting for the response. When cut off
+    /// by timeout before the response arrived, a message saying so. When cut off while reading the
+    /// body, "closed before the end of the response", whether timed out or canceled. Cancellation
+    /// and failure are told apart by `cancelled`, not by this text.
     pub error: Option<String>,
     /// Whether it is a canceled operation (such as when the UI was closed). Regardless of the error
     /// text, the UI shows it as canceled rather than failed. A request cut off by timeout is a
@@ -464,8 +464,8 @@ impl OperationLog {
     }
 
     /// Same as record. Used for cancellable operations (transfers): if it ends in failure after the
-    /// cancellation flag canceled is set, it is recorded as canceled rather than failed. Whether it
-    /// was canceled is decided by this flag, not the error message.
+    /// cancellation flag `cancelled` is set, it is recorded as canceled rather than failed. Whether
+    /// it was canceled is decided by this flag, not the error message.
     pub fn record_cancellable<T, E: Display>(
         &self,
         kind: OperationKind,
@@ -1484,7 +1484,7 @@ pub(crate) mod tests {
                 read_all(service.call(request).await.unwrap().into_body()).await;
             }
             let entries = log.entries();
-            // Do not push out the change bucket (200 entries).
+            // The batch does not push entries out of the change bucket (200 entries).
             assert!(entries[0].target.ends_with("/nodes/before"));
             let batch: Vec<_> = entries[1..].iter().collect();
             assert_eq!(batch.len(), BATCH_LIMIT);

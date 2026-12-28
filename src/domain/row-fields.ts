@@ -182,7 +182,7 @@ export function listFieldsOf(
     ? fields
     : [
         ...fields,
-        // / and ~ in keys are rewritten as in JSON Pointer (shown in read.rs).
+        // / and ~ in keys are rewritten as in JSON Pointer (see the `shown` function in read.rs).
         ...annotations.map(
           (key) =>
             `metadata/annotations/${key.replace(/~/g, "~0").replace(/\//g, "~1")}`,

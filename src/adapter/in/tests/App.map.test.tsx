@@ -459,7 +459,7 @@ it("choosing a subject on the map shows reachability derived from NetworkPolicy"
   expect(screen.queryAllByTitle(/^Pod db:/)).toHaveLength(0)
 })
 
-it("when rows hidden by the filter are not reached, they are not merged into a whole-namespace arrow", async () => {
+it("when rows hidden by the filter are not reached, arrows are not merged into one whole-namespace arrow", async () => {
   const { api } = fakeApi()
   // ops tool reaches web-a and web-b in shop but not db-c.
   api.clusterMap = async () => ({

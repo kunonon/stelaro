@@ -36,10 +36,10 @@ export interface OpenElsewhere {
 }
 
 // Opens the current place in another chosen tab. After the click, checks by name whether the
-// detail's resource and namespace are in that cluster; if not, adds that and opens only the list.
-// If it cannot be checked, does not assume, and opens as is. live is whether this pane is on
-// screen. If it is closed or moved to another tab during the check, the result that arrives does
-// not switch tabs.
+// detail's resource and namespace are in that cluster; if not, opens only the list, with a notice
+// saying so. If it cannot be checked, does not assume, and opens as is. live is whether this pane
+// is on screen. If it is closed or moved to another tab during the check, the result that arrives
+// does not switch tabs.
 export function useOpenElsewhere(
   api: Pick<ClusterApi, "readObject">,
   {

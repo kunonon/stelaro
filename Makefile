@@ -29,7 +29,7 @@ url:
 	@cat novnc-url.local
 
 # Start the app in development mode on the host (such as macOS). It is for a person to check it on
-# that OS's screen. It does not install anything and runs the debug build as is. The host needs
+# that OS's screen. It does not install the app; it runs the debug build as is. The host needs
 # Node, pnpm and Rust. It sees the same source as make up, so if both run at the same time, both
 # screens follow changes. node_modules and src-tauri/target do not mix, because the container side
 # keeps them in volumes.

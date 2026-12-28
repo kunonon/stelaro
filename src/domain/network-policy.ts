@@ -366,8 +366,8 @@ export function isSelected(
   return selecting(direction, pod, context).length > 0
 }
 
-// Names of the policies restricting the Pod in that direction. How selection works for Pods using
-// the node network differs by CNI, so they are not said to be restricting even when selected.
+// Names of the policies restricting the Pod in that direction. How policies act on Pods using the
+// node network differs by CNI, so no policy is said to restrict such a Pod even when it selects it.
 export function isolatedBy(
   direction: Direction,
   pod: PolicyPod,
@@ -451,9 +451,9 @@ const UNDECIDED: Undecided[] = [
 const undecidedOf = (reasons: (Undecided | null)[]): Undecided | null =>
   UNDECIDED.find((reason) => reasons.includes(reason)) ?? null
 
-// Whether the IP is in the ipBlock. outside is outside the range; a string except is the range
-// excluding that IP. Unreadable IPs and CIDRs cannot be decided, so they are treated as possibly
-// in.
+// Whether the IP is in the ipBlock. outside means outside the range; except comes with range, the
+// except entry that excludes that IP. Unreadable IPs and CIDRs cannot be decided, so they are
+// treated as possibly in.
 export function ipBlockFit(
   { cidr, except }: IpBlock,
   ip: string,

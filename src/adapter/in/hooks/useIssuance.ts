@@ -114,7 +114,8 @@ export function useIssuance(context: DetailContext) {
   )
   const { value, loading, stopped, refresh } = issuance
   const fresh = value?.stamp === stamp
-  // Requests only once for the same marker, so that retryable failures do not repeat.
+  // Requests only once for the same marker, so that a retryable failure does not make it request
+  // again and again.
   const asked = useRef("")
   useEffect(() => {
     if (!value || fresh || loading || stopped || asked.current === stamp) return

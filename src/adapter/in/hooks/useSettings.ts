@@ -261,7 +261,7 @@ export function useSettings(
     settings,
     // Color scheme actually used by the UI (system resolved by the OS color scheme).
     colorScheme,
-    // The success of loading is decided. Used to decide whether the window may be shown.
+    // Loading has finished, successfully or not. Used to decide whether the window may be shown.
     settled: status !== "loading",
     // The settings file could be read (false while running on defaults because it could not). Used
     // to restore the window and tabs.

@@ -96,8 +96,8 @@ export function rolloutSettings(object: unknown) {
     strategy.type === undefined || strategy.type === "RollingUpdate"
   // The API server adds partition: 0 even to a StatefulSet that does not set it. 0 is not a
   // stopping setting. It is not the ordinal itself but the number of Pods kept old, counting from
-  // the low ordinals. When ordinals start at ordinals.start, the controller also compares against
-  // the ordinal with start added.
+  // the low ordinals. Even when ordinals start at ordinals.start, the controller compares each
+  // ordinal against start plus partition.
   const partition =
     rolloutKindOf(object) === "StatefulSet" && rolling
       ? count(record(strategy.rollingUpdate).partition)

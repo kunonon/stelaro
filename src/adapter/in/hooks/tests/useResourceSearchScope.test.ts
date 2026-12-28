@@ -241,7 +241,7 @@ it("does not re-read on time or tab switching when per-namespace requests exceed
   await waitFor(() => expect(fake.calls).toHaveLength(51 * 6))
 })
 
-it("even Paused, re-reads an unreadable search once after reconnect, not a readable one; once after a change while hidden", async () => {
+it("even Paused, re-reads an unreadable search once after reconnect, not a readable one; after a change while hidden, once when shown again", async () => {
   let broken = true
   const fake = fakeApi(() => false)
   const listResources = fake.api.listResources

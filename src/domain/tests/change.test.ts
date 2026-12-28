@@ -45,7 +45,7 @@ it("attaches warnings to the line of a completed change", () => {
   })
 })
 
-it("the line of a change that did not complete separates what differed from whether it completed is unknown", () => {
+it("the line of a change that did not complete distinguishes what differed from not knowing whether it completed", () => {
   const text = (outcome: ChangeOutcome) => {
     const line = outcomeLine(outcome, "Done")
     expect(line.tone).toBe("failed")

@@ -819,7 +819,7 @@ it("the combined result and its order do not change when many Pods share a key a
   ).toEqual(before)
 })
 
-it("builds keys no more than the number of pairs requires, however many Pods share a key", () => {
+it("does not build a key for every pair, however many Pods share a key", () => {
   let reads = 0
   // Counts how many times signature was read.
   const counted = (base: PolicyPod): PolicyPod => {

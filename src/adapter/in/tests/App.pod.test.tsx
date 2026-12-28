@@ -346,8 +346,8 @@ it("if the Pod cannot be deleted, shows the reason without closing the pane and 
     "is forbidden",
   )
   expect(screen.queryByRole("dialog")).not.toBeNull()
-  // When the bar disappears it is in the middle of deleting, so Delete can receive focus even while
-  // disabled.
+  // When the bar disappears the delete is still running, so Delete must be able to receive focus
+  // even while disabled.
   expect(document.activeElement).toBe(
     screen.getByRole("button", { name: "Delete" }),
   )

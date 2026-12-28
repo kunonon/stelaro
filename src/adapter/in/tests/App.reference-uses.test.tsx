@@ -215,7 +215,7 @@ it("a ConfigMap list narrowed to one namespace offers Unused check and splits by
   fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" })
   await waitFor(() => expect(screen.queryByRole("menu")).toBeNull())
 
-  // After reading candidates, it narrows to the list of namespaces with matching names.
+  // After the candidates are read, the list is narrowed to the namespace whose name matches.
   const search = screen.getByRole("combobox", { name: "Search resources" })
   fireEvent.focus(search)
   await screen.findByRole("listbox")

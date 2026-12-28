@@ -65,7 +65,8 @@ function* requestsIn(operations: readonly Operation[]) {
   for (const operation of operations) {
     const { request, connectionId, status, purpose } = operation
     if (!request || connectionId === null || status === null) continue
-    // A tool behind the MCP server being refused is not needed for the user's operations.
+    // Even if a tool behind the MCP server is refused, the user's operations do not need that
+    // permission.
     if (purpose === "review" || purpose === "mcp") continue
     const question = questionOf(request)
     const group = groupKey(connectionId, question)

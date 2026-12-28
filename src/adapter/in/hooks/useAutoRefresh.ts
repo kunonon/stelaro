@@ -96,8 +96,8 @@ export function useAutoRefresh(
 // When deps change or read becomes null, the previous loading is cleaned up. read receives a
 // function that returns true once cleaned up, and discards results arriving after that. read's
 // Promise must resolve even when reading fails.
-// When read's Promise resolves false, it is a failure that will not heal and the next is not booked
-// (other values book).
+// When read's Promise resolves false, it is a failure that will not heal and the next read is not
+// booked (for any other value it is).
 // Calling the returned function, a change of deps or read returning from null reads again.
 //
 // held is whether the caller can still show a previously read value for the current deps. While the

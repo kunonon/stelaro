@@ -41,7 +41,7 @@ test("returns null when not a letter key or while the input method is using it",
   expect(keyLetter({ key: "1", code: "Digit1" })).toBeNull()
 })
 
-test("modifier combinations do not match when Alt and Meta are pressed", () => {
+test("modifier combinations do not match when Alt or Meta is pressed", () => {
   expect(isCtrlShift(stroke)).toBe(true)
   expect(isCtrlShift({ ...stroke, altKey: true })).toBe(false)
   expect(isCtrlShift({ ...stroke, metaKey: true })).toBe(false)

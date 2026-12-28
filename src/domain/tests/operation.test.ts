@@ -73,7 +73,7 @@ it("decides the state from the failure reason, status code and whether it finish
       operation(1, { status: null, error: "cancelled", cancelled: true }),
     ),
   ).toBe("cancelled")
-  // Whether it was canceled is decided by canceled, not by the error text.
+  // Whether it was canceled is decided by the cancelled field, not by the error text.
   expect(
     operationState(operation(1, { status: null, error: "cancelled" })),
   ).toBe("failed")
@@ -149,8 +149,8 @@ it("arriving records replace those with the same ID and are kept oldest first up
   expect(capped[0].id).toBe(5)
 })
 
-// Checked with the same input as the test in Rust's operations.rs ("keeps change requests on a
-// shelf separate from read requests...").
+// Checked with the same input as the test in Rust's operations.rs
+// (change_and_read_requests_have_separate_buckets_that_each_drop_the_oldest).
 it("keeps change requests on a shelf separate from read requests, dropping the oldest from each", () => {
   let id = 0
   const next = (extra: Partial<Operation>) => operation(id++, extra)
@@ -219,8 +219,8 @@ it("puts folder listings on the read shelf even though they are exec, not counti
   expect(shelfOf(operation(1, { target }))).toBe("change")
 })
 
-// Same rule as the test in Rust's operations.rs (the one that sends only checks through a buffered
-// client...).
+// Same rule as the test in Rust's operations.rs
+// (sending_201_check_only_requests_through_a_buffered_client_keeps_change_records).
 it("change records do not disappear however many checks that change nothing are sent", () => {
   const changes = Array.from({ length: MAX_CHANGES }, (_, at) =>
     operation(at, { action: "DELETE", purpose: "delete" }),
@@ -236,7 +236,8 @@ it("change records do not disappear however many checks that change nothing are 
   expect(merged[0]).toBe(changes[0])
 })
 
-// Same rule as the test in Rust's operations.rs ("failed reads stay on a separate shelf...").
+// Same rule as the test in Rust's operations.rs
+// (failed_reads_stay_in_their_own_bucket_however_many_reads_follow).
 it("failed reads stay on a separate shelf and do not disappear however many reads follow", () => {
   let id = 0
   const failed = Array.from({ length: MAX_FAILED_READS + 1 }, () =>
@@ -251,8 +252,8 @@ it("failed reads stay on a separate shelf and do not disappear however many read
   expect(merged).not.toContain(expected)
 })
 
-// Checked with the same input as the test in Rust's operations.rs ("an old read that fails
-// late...").
+// Checked with the same input as the test in Rust's operations.rs
+// (late_failure_of_an_old_read_is_dropped_as_the_oldest_when_the_bucket_is_full).
 it("an old read that fails late is removed as the oldest when the shelf is full", () => {
   const slow = operation(0, { status: null, durationMs: null })
   const failed = Array.from({ length: MAX_FAILED_READS }, (_, at) =>
@@ -422,8 +423,8 @@ it("puts bulk requests on one row, lists the inner requests when expanded, and k
   )
 })
 
-// Checked with the same input as the test in Rust's operations.rs ("requests issued in bulk are
-// numbered in order...").
+// Checked with the same input as the test in Rust's operations.rs
+// (bulk_requests_are_numbered_kept_in_their_own_bucket_and_do_not_drop_failures_first).
 it("the batch shelf does not push out the change shelf, and drops old successful ones before failed ones", () => {
   let merged = mergeOperations([], [operation(0, DELETE)])
   for (let at = 0; at <= MAX_BATCHED; at++)
@@ -441,7 +442,8 @@ it("the batch shelf does not push out the change shelf, and drops old successful
   ])
 })
 
-// Checks the same rule as the test in Rust's operations.rs ("however many MCP reads are sent...").
+// Checks the same rule as the test in Rust's operations.rs
+// (mcp_reads_do_not_reduce_change_records_or_failed_read_records).
 it("MCP reads go on a separate shelf and push out neither changes nor failed reads", () => {
   const failed = operation(1, { status: 403 })
   let merged = mergeOperations([], [operation(0, DELETE), failed])
@@ -455,8 +457,8 @@ it("MCP reads go on a separate shelf and push out neither changes nor failed rea
   expect(isChange(merged[2])).toBe(false)
 })
 
-// Checks the same rule as the test in Rust's operations.rs ("however many forward requests are
-// sent...").
+// Checks the same rule as the test in Rust's operations.rs
+// (forward_requests_do_not_reduce_other_buckets_and_numbering_does_not_restart_at_1).
 it("forward requests go on a separate shelf and push out neither changes nor batched changes, dropping the oldest even if failed", () => {
   const forwarded = (id: number, index: number, status = 101) =>
     operation(id, {

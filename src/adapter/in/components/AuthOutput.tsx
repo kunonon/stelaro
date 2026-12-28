@@ -62,7 +62,7 @@ export function AuthOutput({
         className="max-h-48 overflow-auto rounded-md border bg-background p-2 font-mono text-xs whitespace-pre-wrap text-foreground outline-none select-text wrap-anywhere focus-visible:ring-3 focus-visible:ring-ring/50"
       >
         {lines.map((line, at) => (
-          // biome-ignore lint/suspicious/noArrayIndexKey: it is a running number that includes discarded lines, so it does not change per line
+          // biome-ignore lint/suspicious/noArrayIndexKey: it is a running number that includes discarded lines, so each line keeps its key
           <div key={dropped + at} className="min-h-lh">
             {splitLinks(line).map((part, index) =>
               part.link ? (

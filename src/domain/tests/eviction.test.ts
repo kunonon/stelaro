@@ -133,7 +133,7 @@ it("is rejected when two or more match, even with allowed disruptions", () => {
   })
 })
 
-it("allows a Pod that is not Ready when the budget is satisfied and under AlwaysAllow", () => {
+it("allows a Pod that is not Ready when the budget is satisfied, or under AlwaysAllow", () => {
   const sick = pod({ ready: "False" })
   expect(evictionCheck(sick, all(budget("web")))).toMatchObject({
     state: "open",

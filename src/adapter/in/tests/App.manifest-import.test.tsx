@@ -80,7 +80,7 @@ const refusing = (
   return refused
 }
 
-it("creating from multiple documents via the New menu, opening a row after a stop asks that some remain", async () => {
+it("creating from multiple documents via the New menu, opening a row after a stop asks, noting that some remain", async () => {
   const fake = fakeApi()
   const refused = refusing(fake, "two")
   await openCluster(fake.api)
@@ -128,7 +128,7 @@ it("putting an existing item back to resend removes the pressed button, so focus
   expect(document.activeElement).toBe(button("Create 1 resource"))
 })
 
-it("creating one over the detail pane can be opened from the result row, and Back returns to the original", async () => {
+it("one created over the detail pane can be opened from the result row, and Back returns to the original", async () => {
   await openCluster(fakeApi().api)
   await openPod()
   // The list cannot be pressed with the detail pane open, so open from the unseen button.

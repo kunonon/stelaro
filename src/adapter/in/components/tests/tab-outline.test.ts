@@ -308,7 +308,7 @@ it("the gray outline starts and ends at the bottom line height, from the left ba
   expect(d.endsWith(`${A.right + 7} 31.5`)).toBe(true)
 })
 
-it("the line body and fading segments abut without overlap, thinner outward (overlap would thicken curve edges)", () => {
+it("the line body and fading segments abut without overlap, fainter outward (overlap would thicken curve edges)", () => {
   const track = outlineTrack([A, B])
   const range = { start: 100, end: 200, startFade: 48, endFade: 24 }
   const segments = paintOutline(track, range).dashes.flatMap((dash, layer) => {

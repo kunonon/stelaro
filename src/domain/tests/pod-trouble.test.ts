@@ -115,7 +115,7 @@ describe("conditions for showing the section", () => {
 })
 
 describe("containers", () => {
-  it("shows an OOMKilled run with exit code, reason and time, calling the previous run Last run only for waiting containers", () => {
+  it("shows an OOMKilled run with exit code, reason and time, and shows the previous run as Last exit only if the container is not terminated now", () => {
     const run = {
       exit: "Exit code 137 (OOMKilled)",
       times: {
@@ -220,7 +220,7 @@ describe("containers", () => {
     })
   })
 
-  it("does not treat startup as failure, or write no reason even without a reason message", () => {
+  it("does not treat startup as a failure, or say there is no reason even without a reason message", () => {
     const target = pod({
       status: {
         phase: "Pending",
@@ -633,7 +633,7 @@ describe("Warning events", () => {
     ).toEqual([])
   })
 
-  it("writes no reason only when events finished loading and there are none", () => {
+  it("says there is no reason only when events finished loading and there are none", () => {
     const silent = pod({
       status: { containerStatuses: [container({ running: {} })] },
     })

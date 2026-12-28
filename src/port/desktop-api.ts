@@ -108,13 +108,13 @@ export interface DesktopApi {
   // Notifications remain outside the screen, so pass only resource names and fixed words, not API
   // server reason text, logs or terminal output.
   notify(title: string, body: string): Promise<void>
-  // Subscribes to requests to close the window and to quit the app (Cmd+Q on macOS). The
-  // implementation holds back arriving requests. The implementation returns at once to it that the
-  // request arrived (if 5 seconds pass without that and the next request comes, it quits without
-  // asking). If closing is fine, call finishQuit. Otherwise do nothing. Calling the returned
-  // function stops it.
+  // Subscribes to requests to close the window and to quit the app (Cmd+Q on macOS). The backend
+  // holds back arriving requests. The port implementation immediately acknowledges each one to the
+  // backend (if 5 seconds pass without an acknowledgment and another request comes, the backend
+  // quits without asking). If closing is fine, call finishQuit. Otherwise do nothing. Calling the
+  // returned function stops it.
   watchQuitRequests(onRequest: () => void): Promise<() => void>
-  // Quits the app without asking. The implementation does the cleanup (closing terminals, stopping
+  // Quits the app without asking. The backend does the cleanup (closing terminals, stopping
   // transfers).
   finishQuit(): Promise<void>
 }

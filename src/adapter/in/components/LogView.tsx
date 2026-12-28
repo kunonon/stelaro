@@ -1822,7 +1822,7 @@ export function LogView({
           timeOf={clock}
           onPick={(pattern) => {
             pickedPattern.current = true
-            // Keep the position of the line being read after removing it too.
+            // Keep the position of the line being read even after the pattern is removed.
             setRowsUsed(true)
             setPattern(pattern)
             setCounting(false)

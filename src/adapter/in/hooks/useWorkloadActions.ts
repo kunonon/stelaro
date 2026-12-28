@@ -283,7 +283,7 @@ export function useWorkloadActions(
     notes: readonly string[],
     rest: Pick<DetailQuestion, "confirm" | "onConfirm"> &
       Partial<DetailQuestion>,
-    // Sentences that continue the owner line.
+    // Sentences that follow the managers sentence.
     afterManagers: readonly string[] = [],
   ): DetailQuestion => ({
     question: changeQuestion({
@@ -413,8 +413,8 @@ export function useWorkloadActions(
               },
             ),
         },
-        // At 0, all Pods become the new revision, and no Pod remains that was reverted and moved
-        // on.
+        // At 0, all Pods become the new revision, so no Pod is left to be updated if the partition
+        // is put back.
         step.partition > 0 ? putBack : [],
       )
     }

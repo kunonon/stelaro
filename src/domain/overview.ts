@@ -295,8 +295,8 @@ function fieldTarget(
 const namespaceOf = (object: unknown): string | null =>
   text(getIn(object, ["metadata", "namespace"])) || null
 
-// time turns an API time (RFC 3339) into the form shown in the UI. The terminal time zone depends
-// on the environment, so the formatting is received from the UI side. Sentence construction
+// time turns an API time (RFC 3339) into the form shown in the UI. The local time zone depends on
+// the environment, so the formatting is received from the UI side. Sentence construction
 // ("Succeeded at <time>" and so on) stays here.
 export function overviewOf(
   object: unknown,

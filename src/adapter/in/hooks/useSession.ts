@@ -26,9 +26,9 @@ const sameSession = (a: Session, b: Session) =>
 
 // Restores window position and size and the open tabs from the previous launch, and saves to the
 // settings file when they change.
-// - Once the success of loading settings is decided (even if unreadable), restores the window only
-//   once. Returns in windowRestored whether the window has been restored (App shows the window
-//   after restoring).
+// - Once loading settings has finished, successfully or not, restores the window only once.
+//   Returns in windowRestored whether the window has been restored (App shows the window after
+//   restoring).
 // - Once settings can be read, restores tabs only once. Also restores there when first unreadable
 //   and read by Retry (so that the tabs in the read file are not overwritten by the empty tab from
 //   while it was unreadable).

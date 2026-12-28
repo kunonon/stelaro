@@ -42,8 +42,8 @@ pub struct Resume {
     /// run after the divider. If this run is the current one, the divider is not sent again.
     pub run: Option<String>,
     /// Time to start re-reading. Standard output and standard error timestamps can be out of order
-    /// across a second boundary, so use 1 second before the second of time (never before the time
-    /// reading started).
+    /// across a second boundary, so use 1 second before the second of time (never before the start
+    /// time of the requested range).
     pub since: Timestamp,
     /// How many lines of this run written after since have been shown. The API can position only in
     /// seconds, so this number of re-delivered lines is skipped. Counting only lines with the same
@@ -762,8 +762,8 @@ mod tests {
                 "01",
                 &[
                     ("01.1", "o"),
-                    // Lines before the time reading started are not shown even in a continuation,
-                    // nor counted in the number to skip.
+                    // Lines before the start time of the requested range are not shown even in a
+                    // continuation, nor counted in the number to skip.
                     ("04.9", "early"),
                     ("05.1", "p"),
                     ("06.0", "x"),

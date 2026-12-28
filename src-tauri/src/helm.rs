@@ -72,8 +72,8 @@ pub struct Chart {
     app_version: Option<String>,
 }
 
-/// One or the other of a release that was read. problem is why the contents could not be decoded
-/// although it was read.
+/// Either the content or the problem of a release that was read. problem is why the contents could
+/// not be decoded although the release was read.
 #[derive(Serialize)]
 pub struct Decoded<T> {
     content: Option<T>,

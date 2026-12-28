@@ -274,7 +274,7 @@ it("reads the revision list with only Reports open, and returns the current Repl
   expect(result.current?.currentPending).toBe(false)
 })
 
-it("re-reads the list before judging when a Deployment that cannot create Pods stops with no in-between state", async () => {
+it("re-reads the list before judging even when a Deployment that cannot create Pods stalls without the in-between state being seen", async () => {
   const { answers, context, count, readObjects } = setup(
     objectOf("Deployment", "web:1", 1),
     tableOf([pod("a", "rs-1")]),
