@@ -78,7 +78,8 @@ export interface DesktopApi {
   // External terminal apps selectable on this OS, including ones not installed.
   terminalApps(): Promise<TerminalApp[]>
   // Opens an external terminal pointed at the same target as the connection. If app is null, the OS
-  // default. If kubeconfig changed to point elsewhere since connecting, fails without opening.
+  // default. If kubeconfig changed to point elsewhere since connecting, or its auth command, proxy
+  // or TLS settings changed, fails without opening.
   openInTerminal(
     connectionId: string,
     options: { app: string | null; namespace: string },

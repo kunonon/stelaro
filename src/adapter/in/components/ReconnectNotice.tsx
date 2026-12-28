@@ -77,6 +77,7 @@ export function ReconnectNotice({
             <ConnectFailureNotice
               failure={error}
               prefix="Could not reconnect: "
+              reconnect
               certificate={certificate}
               now={now}
               link={link}

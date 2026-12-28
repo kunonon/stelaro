@@ -89,14 +89,22 @@ export function commandFailed({ stage, cause }: ConnectFailure): boolean {
 }
 
 // Advice matching the stage and cause. Nothing undecidable is written.
-// certificate is the client certificate the connection uses.
+// certificate is the client certificate the connection uses. reconnect is whether a connected tab
+// failed to reconnect.
 export function connectAdvice(
   failure: ConnectFailure,
   certificate: ClientCertificate | null,
   now: number,
+  reconnect = false,
 ): string[] {
   const { stage, cause, atProxy, proxy, output } = failure
   const viaProxy = atProxy && proxy !== null
+  // Reconnect is refused after these settings change, so following the advice needs a new tab.
+  const newTab = reconnect
+    ? [
+        "After changing it in the kubeconfig, open a new tab to connect. Reconnect does not accept changed settings.",
+      ]
+    : []
   switch (cause?.kind) {
     case "commandNotFound":
       return cause.path === null
@@ -145,6 +153,7 @@ export function connectAdvice(
     case "unknownIssuer":
       return [
         `The certificate of ${viaProxy ? `the proxy ${proxy}` : "the server"} was issued by an authority that is not trusted. Check certificate-authority in the kubeconfig.`,
+        ...newTab,
         "A network that inspects TLS, or a sign-in page of a public network, also causes this.",
       ]
     case "serverCertificateExpired":
@@ -154,10 +163,18 @@ export function connectAdvice(
     case "nameMismatch":
       return [
         `The certificate of ${viaProxy ? `the proxy ${proxy}` : "the server"} is for another name. Check the server address and tls-server-name in the kubeconfig.`,
+        ...newTab,
       ]
     case "proxyLogin":
       return [
         `The proxy ${proxy} asks for a user name and password. Add them to the proxy URL.`,
+        // Which of the two set the proxy is not known here. The environment is read only when the
+        // app starts.
+        ...(reconnect
+          ? [
+              "If you change proxy-url in the kubeconfig, open a new tab to connect. If the proxy comes from HTTPS_PROXY, restart stelaro after changing it.",
+            ]
+          : []),
       ]
     case "proxyRefused":
       return [
@@ -180,6 +197,12 @@ export function connectAdvice(
         viaProxy
           ? `The proxy ${proxy} could not be reached. Check the proxy URL and the network.`
           : "The API server could not be reached. Check the VPN, the firewall, and the server address and port in the kubeconfig.",
+        // A refusal comes from the other side, so macOS did not block that connection.
+        ...(cause === null
+          ? [
+              "On macOS 15 or later, connecting to an address on your local network also needs permission. Check that stelaro is turned on in System Settings → Privacy & Security → Local Network, then try again.",
+            ]
+          : []),
       ]
     case "tls":
       return [

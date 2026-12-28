@@ -596,8 +596,8 @@ fn originals(source: &KubeconfigSource) -> Result<Vec<PathBuf>, String> {
 }
 
 /// Opens a terminal pinned to the connection. Sends nothing to the cluster.
-/// If kubeconfig changed after connecting and now points at a different API server or a different
-/// auth command, it refuses without opening.
+/// If kubeconfig changed after connecting and now points at a different API server, or has a
+/// different auth command, proxy or TLS settings, it refuses without opening.
 #[tauri::command]
 pub async fn open_in_terminal(
     connections: State<'_, Connections>,
@@ -652,6 +652,7 @@ mod tests {
             command_digest: None,
             aws_profile: Some("prod $(id)'".to_owned()),
             server: "https://a".to_owned(),
+            target_settings: Default::default(),
             default_namespace: "default".to_owned(),
         }
     }

@@ -7,7 +7,7 @@ use std::collections::hash_map::RandomState;
 use std::ffi::OsStr;
 use std::fmt::Display;
 use std::future::Future;
-use std::hash::BuildHasher;
+use std::hash::{BuildHasher, Hash};
 use std::path::{Path, PathBuf};
 use std::pin::Pin;
 use std::sync::{Arc, OnceLock};
@@ -549,8 +549,9 @@ pub struct ServerVersion {
 
 /// Values from the time of connecting. The connection table holds them so that, when the same
 /// connection is retried (reconnect), it can be re-read from the same source and context and
-/// checked to have the same command and API server as when it connected. The text of a pasted
-/// kubeconfig, like the credentials the Client holds, stays in memory until the tab is closed.
+/// checked to have the same command, API server, proxy and TLS settings as when it connected. The
+/// text of a pasted kubeconfig, like the credentials the Client holds, stays in memory until the
+/// tab is closed.
 #[derive(Clone)]
 pub struct ConnectionOrigin {
     pub source: KubeconfigSource,
@@ -562,6 +563,8 @@ pub struct ConnectionOrigin {
     pub aws_profile: Option<String>,
     /// URL of the connected API server (with credentials removed).
     pub server: String,
+    /// Names and verification values of the proxy and TLS settings (target_settings).
+    pub target_settings: [(&'static str, String); 4],
     /// Where manifests with no namespace are created. It does not change on reconnect, so that it
     /// does not diverge from the UI's namespace.
     pub default_namespace: String,
@@ -635,6 +638,7 @@ pub async fn connect_shown(
     let default = default_namespace(&kubeconfig, context);
     let config = context_config(kubeconfig, context, default.clone()).await?;
     let auth = config.auth_info.clone();
+    let settings = target_settings(&config);
     let (client, server, version) = connect_with(config, context, command, log, hooks).await?;
     let origin = ConnectionOrigin {
         source: source.clone(),
@@ -642,6 +646,7 @@ pub async fn connect_shown(
         command_digest: digest,
         aws_profile: aws_profile.map(str::to_owned),
         server,
+        target_settings: settings,
         default_namespace: default,
     };
     Ok(Connected {
@@ -723,10 +728,10 @@ const RECONNECT_COMMAND_CHANGED: &str = "The auth command for this context chang
      so it was not run. Open a new tab to check the command and connect";
 
 /// Reconnects. Re-reads the kubeconfig from the same source and context as on connecting and
-/// creates a new Client. If the command differs from when it connected, or the API server has
-/// changed, fails without executing anything. The default namespace keeps the value from the time
-/// of connecting. The second value is the re-read API server version (it can be upgraded while
-/// connected).
+/// creates a new Client. If the command differs from when it connected, or the API server, the
+/// proxy or the TLS settings have changed, fails without executing anything. The default namespace
+/// keeps the value from the time of connecting. The second value is the re-read API server version
+/// (it can be upgraded while connected).
 pub async fn reconnect(
     connected: &ConnectionOrigin,
     hooks: Option<AuthHooks>,
@@ -740,9 +745,10 @@ pub async fn reconnect(
 }
 
 /// The checks of reconnect before executing the command. Re-reads, checks in order that the context
-/// exists, the command verification value and the API server, and returns the connection config and
-/// the masked command used for the record. Check for a missing context first: without the context
-/// there is no command either, and the reported reason would wrongly be that the command changed.
+/// exists, the command verification value, the API server, and the proxy and TLS settings, and
+/// returns the connection config and the masked command used for the record. Check for a missing
+/// context first: without the context there is no command either, and the reported reason would
+/// wrongly be that the command changed.
 async fn reconnect_config(
     connected: &ConnectionOrigin,
     log: &Arc<OperationLog>,
@@ -751,9 +757,9 @@ async fn reconnect_config(
     Ok((config, command))
 }
 
-/// Checks, without executing the command, that the target is still the same as on connecting, and
-/// returns the context entry of the kubeconfig. Used to point an external terminal at the connected
-/// target.
+/// Checks, without executing the command, that the target and the proxy and TLS settings used to
+/// reach it are still the same as on connecting, and returns the context entry of the kubeconfig.
+/// Used to point an external terminal at the connected target.
 pub(crate) async fn confirmed_context(
     connected: &ConnectionOrigin,
     log: &Arc<OperationLog>,
@@ -787,7 +793,35 @@ pub(crate) async fn confirmed_context(
              Open a new tab to connect to it"
         ));
     }
+    let changed: Vec<_> = target_settings(&config)
+        .into_iter()
+        .filter(|setting| !connected.target_settings.contains(setting))
+        .map(|(name, _)| name)
+        .collect();
+    if !changed.is_empty() {
+        return Err(format!(
+            "Connection settings of this context changed after this tab connected: {}. \
+             Nothing was run. Check them, then open a new tab to connect",
+            changed.join(", ")
+        ));
+    }
     Ok((named, config, command))
+}
+
+/// Names and verification values of the settings that decide through what, and with which server
+/// verification, credentials are sent. Built from the values the Client uses, not the kubeconfig
+/// text, so that the same CA written in another way matches and new contents of the same CA file
+/// do not. A proxy URL can contain a password, so only the verification value is kept.
+fn target_settings(config: &Config) -> [(&'static str, String); 4] {
+    [
+        ("proxy-url", digest(&config.proxy_url)),
+        ("tls-server-name", digest(&config.tls_server_name)),
+        (
+            "insecure-skip-tls-verify",
+            digest(config.accept_invalid_certs),
+        ),
+        ("certificate-authority", digest(&config.root_cert)),
+    ]
 }
 
 /// The command of the context. The first is the masked string used in records and error messages,
@@ -2740,17 +2774,20 @@ fn secret_option(name: &str) -> bool {
 }
 
 /// Verification value of a command. It is built from the words before masking and env, so the value
-/// changes even when only a masked value or env is rewritten. The key is a random number created
+/// changes even when only a masked value or env is rewritten. The words go in as a list (joining
+/// them into a string would make "a b" equal to "a" "b").
+fn command_digest(command: &AuthCommand) -> String {
+    digest((&command.words, &command.env))
+}
+
+/// Verification value of what is compared within this process. The key is a random number created
 /// per process, and the value means something only within this process (it cannot be used for
 /// values that are stored and compared across launches). Even if it remains in the UI's memory,
 /// someone who does not know the key can use it neither to guess secrets nor to craft another
-/// command with the same value. The words go in as a list (joining them into a string would make "a
-/// b" equal to "a" "b").
-fn command_digest(command: &AuthCommand) -> String {
+/// input with the same value.
+fn digest(value: impl Hash) -> String {
     static KEY: OnceLock<RandomState> = OnceLock::new();
-    let hash = KEY
-        .get_or_init(RandomState::new)
-        .hash_one((&command.words, &command.env));
+    let hash = KEY.get_or_init(RandomState::new).hash_one(value);
     format!("{hash:016x}")
 }
 
@@ -4907,6 +4944,9 @@ users:
     /// Values from when connected to prod of KUBECONFIG. The body is replaced with `text`, so that
     /// is what gets re-read.
     fn connected_to_prod(text: &str) -> ConnectionOrigin {
+        let kubeconfig = Kubeconfig::from_yaml(KUBECONFIG).unwrap();
+        let config = context_config(kubeconfig, "prod", "team-a".to_owned());
+        let config = tauri::async_runtime::block_on(config).unwrap();
         ConnectionOrigin {
             source: KubeconfigSource::Text {
                 text: text.to_owned(),
@@ -4918,6 +4958,7 @@ users:
             })),
             aws_profile: None,
             server: "https://prod.example.com".to_owned(),
+            target_settings: target_settings(&config),
             default_namespace: "team-a".to_owned(),
         }
     }
@@ -5037,6 +5078,114 @@ users:
              (https://other.example.com:6443). Open a new tab to connect to it"
         );
         assert_eq!(actions, ["read"]);
+    }
+
+    const ISSUER: &str = include_str!("../testdata/certificate/issuer.pem");
+
+    /// The value of certificate-authority-data for a PEM.
+    fn ca_data(pem: &str) -> Value {
+        serde_json::to_value(k8s_openapi::ByteString(pem.into())).unwrap()
+    }
+
+    fn settings_changed(names: &str) -> String {
+        format!(
+            "Connection settings of this context changed after this tab connected: {names}. \
+             Nothing was run. Check them, then open a new tab to connect"
+        )
+    }
+
+    #[test]
+    fn reconnect_fails_without_running_anything_if_a_proxy_or_tls_setting_changed() {
+        let ca = format!("certificate-authority-data: {}", ca_data(ISSUER));
+        let settings = [
+            (
+                "proxy-url",
+                "proxy-url: http://someone:hidden@127.0.0.1:3128",
+            ),
+            ("tls-server-name", "tls-server-name: other"),
+            ("insecure-skip-tls-verify", "insecure-skip-tls-verify: true"),
+            ("certificate-authority", ca.as_str()),
+        ];
+        let with = |lines: &[&str]| {
+            let server = "server: https://prod.example.com";
+            let lines = [&[server], lines].concat().join("\n      ");
+            checked_reconnect(&KUBECONFIG.replace(server, &lines))
+        };
+        for (name, line) in settings {
+            let (checked, actions) = with(&[line]);
+            // The message has only the name, never the value (a proxy URL can contain a password).
+            assert_eq!(checked.err().unwrap(), settings_changed(name));
+            assert_eq!(actions, ["read"]);
+        }
+        let (checked, _) = with(&settings.map(|(_, line)| line));
+        assert_eq!(
+            checked.err().unwrap(),
+            settings_changed(&settings.map(|(name, _)| name).join(", "))
+        );
+        // Writing out the default value changes nothing.
+        let (checked, _) = with(&["insecure-skip-tls-verify: false"]);
+        assert!(checked.is_ok());
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn reconnect_compares_the_ca_contents_and_allows_new_user_credentials() {
+        let dir = scratch("reconnect-settings");
+        let server = crate::sign_in::tests::ApiServer::start(|_| {
+            (200, r#"{"major":"1","minor":"37","gitVersion":"v1.37.0","gitCommit":"","gitTreeState":"","buildDate":"","goVersion":"","compiler":"","platform":""}"#.into())
+        });
+        let config = dir.join("config");
+        let write = |ca: &str, token: &str| {
+            let text = format!(
+                r#"
+kind: Config
+clusters: [{{ name: c, cluster: {{ server: "{}", {ca} }} }}]
+contexts: [{{ name: prod, context: {{ cluster: c, user: u }} }}]
+users: [{{ name: u, user: {{ token: {token} }} }}]
+"#,
+                server.url
+            );
+            std::fs::write(&config, text).unwrap();
+        };
+        std::fs::write(dir.join("ca.pem"), ISSUER).unwrap();
+        write("certificate-authority: ca.pem", "one");
+        let source = KubeconfigSource::File {
+            path: config.display().to_string(),
+        };
+        let log = Arc::<OperationLog>::default();
+        let [context] = list_contexts(&source, &log, None)
+            .unwrap()
+            .contexts
+            .try_into()
+            .unwrap();
+        let proof = ConnectProof::Shown {
+            definition_digest: context.definition_digest.unwrap(),
+        };
+        let connected = connect_shown(&source, "prod", &proof, None, None, None, &log)
+            .await
+            .unwrap();
+        let again = async || reconnect(&connected.origin, None, &log).await.map(|_| ());
+
+        write("certificate-authority: ca.pem", "two");
+        again().await.unwrap();
+        // The same CA written in another way.
+        std::fs::write(dir.join("moved.pem"), ISSUER).unwrap();
+        write("certificate-authority: moved.pem", "two");
+        again().await.unwrap();
+        write(
+            &format!("certificate-authority-data: {}", ca_data(ISSUER)),
+            "two",
+        );
+        again().await.unwrap();
+        // Another CA in the same file.
+        write("certificate-authority: ca.pem", "two");
+        let other = include_str!("../testdata/certificate/rsa.pem");
+        std::fs::write(dir.join("ca.pem"), other).unwrap();
+        assert_eq!(
+            again().await.err().unwrap().message,
+            settings_changed("certificate-authority")
+        );
+        std::fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]

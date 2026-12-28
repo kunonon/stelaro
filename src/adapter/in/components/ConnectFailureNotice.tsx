@@ -25,6 +25,7 @@ export function ConnectFailureNotice({
   now,
   link,
   prefix = "",
+  reconnect = false,
 }: {
   failure: ConnectFailure
   // Client certificate this connection uses.
@@ -33,8 +34,10 @@ export function ConnectFailureNotice({
   link: LinkQuestion
   // Word put before the original text.
   prefix?: string
+  // Whether a connected tab failed to reconnect.
+  reconnect?: boolean
 }) {
-  const advice = connectAdvice(failure, certificate, now)
+  const advice = connectAdvice(failure, certificate, now, reconnect)
   return (
     <div className="flex min-w-0 flex-col gap-1.5 text-sm">
       {/* Standard error text is long and contains operable things, so only the reason and

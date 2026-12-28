@@ -705,10 +705,11 @@ export interface ClusterApi extends MetricsApi, ConnectionTestApi {
   ): Promise<() => void>
   // Reconnects with the same source and context and replaces that connection's credentials. The
   // connection ID and the writable scope and expiry do not change. kubeconfig commands run only
-  // when identical to those shown at connect. If they differ, or the API server changed, fails
-  // without replacing anything. Open terminals and transfers continue with the previous
-  // credentials. Port forwards use the new credentials from the next TCP connection, log following
-  // from the next reconnect. Failures reject with the same ConnectFailed as connect.
+  // when identical to those shown at connect. If they differ, or the API server, the proxy or the
+  // TLS settings (including the CA) changed, fails without replacing anything. Open terminals and
+  // transfers continue with the previous credentials. Port forwards use the new credentials from
+  // the next TCP connection, log following from the next reconnect. Failures reject with the same
+  // ConnectFailed as connect.
   reconnect(
     connectionId: string,
     options?: AttemptOptions,

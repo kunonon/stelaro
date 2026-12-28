@@ -45,6 +45,46 @@ it("through a proxy, when the proxy is where it stopped, says to check the proxy
   ).toMatch(/^The certificate of the server is for another name/)
 })
 
+it("suggests the macOS Local Network permission only when the TCP failure has no cause", () => {
+  for (const via of [{}, { proxy: PROXY, atProxy: true }]) {
+    expect(adviceOf({ stage: "tcp", ...via })).toContain("Local Network")
+    // Refused means that something answered, so macOS did not block the connection.
+    for (const failure of [
+      { stage: "tcp", cause: { kind: "refused" } },
+      { stage: "tcp", cause: { kind: "timedOut" } },
+      { stage: "dns" },
+    ] as const) {
+      expect(adviceOf({ ...failure, ...via })).not.toContain("Local Network")
+    }
+  }
+})
+
+it("on reconnect, sends settings that Reconnect refuses to a new tab; not on connect", () => {
+  const newTab =
+    "After changing it in the kubeconfig, open a new tab to connect. Reconnect does not accept changed settings."
+  for (const [kind, lines] of [
+    ["unknownIssuer", [newTab]],
+    ["nameMismatch", [newTab]],
+    // The proxy may come from the environment, which is read only when the app starts.
+    [
+      "proxyLogin",
+      [
+        "If you change proxy-url in the kubeconfig, open a new tab to connect. If the proxy comes from HTTPS_PROXY, restart stelaro after changing it.",
+      ],
+    ],
+    ["serverCertificateExpired", []],
+    ["commandFailed", []],
+  ] as const) {
+    const failure = { ...connectFailureOf("x"), cause: { kind } }
+    const first = connectAdvice(failure, null, NOW)
+    expect(first.join(" ")).not.toContain("open a new tab")
+    const added = connectAdvice(failure, null, NOW, true).filter(
+      (line) => !first.includes(line),
+    )
+    expect(added).toEqual(lines)
+  }
+})
+
 it("when the command is not found, shows its name and the PATH searched; no PATH if written as a path", () => {
   const missing = (command: string, path: string | null) =>
     adviceOf({

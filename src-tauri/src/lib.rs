@@ -1137,11 +1137,12 @@ struct Reconnected {
 }
 
 /// Reconnects. Re-reads the kubeconfig from the same source and context, executes only if the
-/// command is the same as the one shown on connecting, and replaces the connection's Client. The
-/// connection ID, the write scope and expiry, and the default namespace do not change. Open
-/// terminals and transfers continue with the previous Client. Port forwards use the new Client from
-/// the next TCP connection, and log follows from the next time they reopen (a follow waiting to
-/// reconnect stops waiting and reopens immediately). Returns the re-read API server version.
+/// command is the same as the one shown on connecting and the API server, the proxy and the TLS
+/// settings have not changed, and replaces the connection's Client. The connection ID, the write
+/// scope and expiry, and the default namespace do not change. Open terminals and transfers continue
+/// with the previous Client. Port forwards use the new Client from the next TCP connection, and log
+/// follows from the next time they reopen (a follow waiting to reconnect stops waiting and reopens
+/// immediately). Returns the re-read API server version.
 #[tauri::command]
 async fn reconnect_cluster(
     connections: State<'_, Connections>,
@@ -3532,6 +3533,7 @@ mod tests {
                 command_digest: None,
                 aws_profile: None,
                 server: "http://127.0.0.1:1".into(),
+                target_settings: Default::default(),
                 default_namespace: "default".into(),
             },
             unauthorized: Arc::default(),
