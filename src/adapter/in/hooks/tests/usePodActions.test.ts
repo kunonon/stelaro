@@ -98,6 +98,64 @@ it.each([
   },
 )
 
+const NOTHING = { editing: false, losesWork: false }
+const TERMINAL = { editing: false, losesWork: true }
+const EDITS = { editing: true, losesWork: true }
+
+it.each([
+  ["nothing was started", NOTHING, NOTHING, true],
+  ["the terminal in the question is still open", TERMINAL, TERMINAL, true],
+  ["the edits in the question are still there", EDITS, EDITS, true],
+  ["a terminal was opened meanwhile", NOTHING, TERMINAL, false],
+  ["edits were started meanwhile", NOTHING, EDITS, false],
+  ["edits were added to the terminal in the question", TERMINAL, EDITS, false],
+])(
+  "once deleted, closes the pane only if nothing was started since confirming: %s",
+  async (_, before, after, closes) => {
+    for (const at of [0, 1]) {
+      let finish = (_: unknown) => {}
+      const api = {
+        deleteObject: () =>
+          new Promise((resolve) => {
+            finish = resolve
+          }),
+      }
+      const calls = { onDeleted: vi.fn(), onChanged: vi.fn() }
+      const { result, rerender } = renderHook(
+        (state: typeof NOTHING) =>
+          usePodActions({
+            ...contextOf({ metadata: { uid: "u1" } }, "", api),
+            ...state,
+            ...calls,
+          }),
+        { initialProps: before },
+      )
+      act(() => result.current[at].select())
+      await act(async () => result.current[at].question?.onConfirm())
+      rerender(after)
+      await act(async () =>
+        finish({ kind: "done", object: null, warnings: [] }),
+      )
+      expect(calls.onDeleted).toHaveBeenCalledTimes(closes ? 1 : 0)
+      expect(calls.onChanged).toHaveBeenCalledTimes(closes ? 0 : 1)
+      // The pane that stays says so on the action pressed, so that it comes before the line that
+      // says the Pod no longer exists. The Pod may still be terminating, so do not say it is gone.
+      const lines = result.current.map(({ result }) => result ?? null)
+      expect(lines[1 - at]).toBeNull()
+      if (closes) expect(lines[at]).toBeNull()
+      else
+        expect(lines[at]).toMatchObject({
+          tone: "done",
+          text: "Deletion accepted",
+          removed: true,
+        })
+      act(() => lines[at]?.onDismiss?.())
+      expect(result.current[at].result ?? null).toBeNull()
+      cleanup()
+    }
+  },
+)
+
 const table = (...objects: unknown[]) => ({
   kind: "read",
   readAt: 1,

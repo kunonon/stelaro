@@ -141,5 +141,5 @@ The "Terminal" tab in a Node's detail pane creates a pod for investigating that 
   - Privileged: adds privileged mode to General. Choose it when you use `chroot /host`.
 - Before creating the pod, the full pod YAML and the namespace's Pod Security cautions are shown.
 - The pod runs on the Node even if the Node is cordoned or has taints. It cannot be used on Windows Nodes.
-- The pod is deleted on Disconnect, `exit`, switching to Read-only, closing the tab and quitting the app. It remains if the connection drops, and you can delete it from its line in this tab.
+- The pod is deleted on Disconnect, `exit`, switching to Read-only, closing the tab and quitting the app. It remains if the connection drops, and you can delete it from its line in this tab. You can also open a shell in it again from that line, except while this pane is connected to a pod or creating one.
 - Investigation pods on the same Node that are not known to have been created in this tab are also listed. For those whose uid cannot be verified, the app does not say that it created them and shows only that the label is attached. Open one with "Open the pod", check it, and then delete it. Without permission to read pods in all namespaces, the app searches only the namespaces it knows and states that range.

@@ -6001,7 +6001,8 @@ type Leave = (to: LeaveTo, go: () => void) => void
 
 // Once the Pod is deleted, the pane closes without asking or returns to the previous resource
 // (backTo), so add what would be lost to the Delete and Kill questions. What counts as lost is
-// judged the same way as in closeConfirmation. An empty string if nothing would be lost.
+// judged the same way as in closeConfirmation. An empty string if nothing would be lost. The pane
+// stays open if work the question did not name was started after confirming (usePodActions).
 function paneLossNote(
   {
     dirty,
@@ -7025,7 +7026,8 @@ function DetailPane({
   // Header actions. Once a Pod is deleted, return to the previous resource (or close the pane if
   // there is none) and refresh the screen on display (list, all-kinds search results, map). What
   // would be lost has been stated in advance in the Delete and Kill questions, so do not ask
-  // whether it is fine to leave (leave).
+  // whether it is fine to leave (leave). If work the question did not name was started after
+  // confirming, usePodActions keeps the pane open instead.
   const offered = useDetailActions({
     ...context,
     connectionName,
@@ -7768,8 +7770,11 @@ function DetailPane({
                       connection={connectionName}
                       live={livePods}
                       lockOf={lockOf}
+                      // While a Pod is being created, its response connects in this pane. A
+                      // terminal opened first would be closed, and its Pod deleted, without
+                      // asking.
                       onConnect={
-                        terminalLive
+                        terminalLive || nodeShell.creating
                           ? undefined
                           : ({ namespace, name, uid, container }) =>
                               void terminals.open(

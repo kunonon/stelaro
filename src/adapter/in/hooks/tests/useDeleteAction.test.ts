@@ -190,6 +190,29 @@ it("keeps edits started after sending, and does not close the pane if moved to a
   expect(left.view.onDeleted).not.toHaveBeenCalled()
 })
 
+it.each([
+  ["was started while the delete was pending", false, 0],
+  ["was already there and named in the question", true, 1],
+])(
+  "when it is gone at the first read, closes the pane only without work started meanwhile: work %s",
+  async (_, before, closed) => {
+    const view = show({ losesWork: before })
+    let answer = (_: unknown) => {}
+    view.deleteObject.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          answer = resolve
+        }),
+    )
+    await view.remove()
+    view.update({ losesWork: true })
+    await act(async () => answer({ kind: "done", object: {}, warnings: [] }))
+    expect(view.action().result?.text).toBe("Deleted")
+    expect(view.onDeleted).toHaveBeenCalledTimes(closed)
+    expect(view.onChanged).toHaveBeenCalledTimes(1 - closed)
+  },
+)
+
 it("for a Namespace, cannot be confirmed until the name matches", async () => {
   const view = show({
     target: { kind: NAMESPACE_KIND, namespace: null, name: "shop" },

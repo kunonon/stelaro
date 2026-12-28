@@ -92,6 +92,8 @@ export function useDeleteAction(context: DetailActionContext): DetailAction[] {
 
   const send = () => {
     setAsking(null)
+    // The question already named what would be lost at this point.
+    const lostBefore = context.losesWork
     let first = true
     void change.run({
       doing: `Deleting ${target.name}`,
@@ -119,7 +121,10 @@ export function useDeleteAction(context: DetailActionContext): DetailAction[] {
         if (here) {
           // Do not clear away, without asking, edits started after sending or work started while
           // waiting (terminals, work screens and so on)
-          if (!context.editing && (wasFirst || !context.losesWork))
+          if (
+            !context.editing &&
+            (!context.losesWork || (wasFirst && lostBefore))
+          )
             context.onDeleted()
           else context.onChanged()
         }

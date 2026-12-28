@@ -47,7 +47,7 @@ export function usePodDeletion(
           : { purpose: "delete" },
       )
       setPending(null)
-      // When deleted, the pane closes or returns to the previous resource, so no done row is shown.
+      // When deleted, onDeleted closes the pane or shows the done row, so none is held here.
       if (outcome.kind !== "done") setFailure(outcomeLine(outcome, ""))
       else if (mounted.current) onDeleted()
     } catch (cause) {

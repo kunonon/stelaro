@@ -393,6 +393,55 @@ it("after deleting a debug Pod, it is not listed as a Pod of unknown ownership e
   await openNodeTerminal(fake)
   press("Create and connect")
   await waitFor(() => expect(fake.terminals.opened).toHaveLength(1))
+it("while a Node Pod is being created, a leftover shell Pod cannot be opened, and can be again after the new one ends", async () => {
+  const fake = fakeApi()
+  const { next } = fake.temporaryPods
+  let answer = () => {}
+  // Each Pod gets its own uid, and only the second response is held.
+  fake.temporaryPods.next = async (manifest) => {
+    const count = fake.temporaryPods.created.length
+    if (count === 2)
+      await new Promise<void>((resolve) => {
+        answer = resolve
+      })
+    const made = await next(manifest)
+    const { metadata } = manifest as { metadata: object }
+    const object = {
+      ...(manifest as object),
+      metadata: { ...metadata, uid: `uid-${count}` },
+    }
+    return { ...made, outcome: { kind: "done", warnings: [], object } }
+  }
+  await openCluster(fake.api)
+  await openNodeTerminal(fake)
+  press("Create and connect")
+  await waitFor(() => expect(fake.terminals.opened).toHaveLength(1))
+  const first = fake.terminals.opened[0].pod
+  act(() => fake.terminals.emit(connected))
+  act(() => fake.terminals.emit({ kind: "end", error: "connection lost" }))
+  press("New shell…")
+  const open = `Open a shell in ${first}`
+  expect(button(open)).toBeTruthy()
+
+  press("Create and connect")
+  expect(
+    await screen.findByText(/^Creating the node shell pod nodes-1-shell-/),
+  ).toBeTruthy()
+  expect(screen.queryByRole("button", { name: open })).toBeNull()
+  expect(button(`Delete the pod ${first}`)).toBeTruthy()
+
+  await act(async () => answer())
+  await waitFor(() => expect(fake.terminals.opened).toHaveLength(2))
+  const { pod, mode } = fake.terminals.opened[1]
+  expect(mode).toMatchObject({ uid: "uid-2" })
+  act(() => fake.terminals.emit(connected))
+  act(() => fake.terminals.emit({ kind: "end", error: null, exited: true }))
+  await waitFor(() =>
+    expect(fake.deleted.map(({ name }) => name)).toEqual([pod]),
+  )
+  expect(button(open)).toBeTruthy()
+})
+
   act(() => fake.terminals.emit(connected))
   // On return, read the list including your own Pod.
   fireEvent.click(screen.getByRole("tab", { name: "Overview" }))

@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { EVIDENCE } from "@/adapter/in/hooks/record-actions"
 import type {
   DetailAction,
@@ -28,7 +28,8 @@ const killText = (pod: unknown) =>
   }`
 
 // Actions that delete a Pod (Delete and Kill). Once deleted, the pane closes or returns to the
-// previous resource without asking, so what will be lost is said up front in the question.
+// previous resource without asking, so what will be lost is said up front in the question. It stays
+// open if work the question did not name was started while deleting.
 export function usePodActions(context: DetailActionContext): DetailAction[] {
   const {
     api,
@@ -39,7 +40,8 @@ export function usePodActions(context: DetailActionContext): DetailAction[] {
     readError,
     lossNote,
     busy,
-    onDeleted,
+    editing,
+    losesWork,
     openWork,
   } = context
   // Also holds the uid as of asking. If a re-read while asking replaces it with a different Pod,
@@ -49,6 +51,12 @@ export function usePodActions(context: DetailActionContext): DetailAction[] {
     uid: string
   } | null>(null)
   const [dismissed, setDismissed] = useState(false)
+  // What was deleted while the pane stayed open.
+  const [deleted, setDeleted] = useState<typeof asking>(null)
+  const latest = useRef(context)
+  useEffect(() => {
+    latest.current = context
+  })
   // Passes the uid of the Pod the pane read, so that a different Pod recreated under the same name
   // is not deleted. Cannot delete until the uid is known.
   const uid = uidOf(object)
@@ -58,7 +66,15 @@ export function usePodActions(context: DetailActionContext): DetailAction[] {
     target.namespace ?? "",
     target.name,
     uid,
-    onDeleted,
+    // Called as of the render in which the question was confirmed, so asking, editing and losesWork
+    // are from then. Compared with now, they tell what was started meanwhile.
+    () => {
+      const now = latest.current
+      if ((editing || !now.editing) && (losesWork || !now.losesWork))
+        return now.onDeleted()
+      setDeleted(asking)
+      now.onChanged()
+    },
   )
   const isPod = isSameKind(target.kind, POD_KIND)
   const removal = usePodRemoval(
@@ -128,15 +144,25 @@ export function usePodActions(context: DetailActionContext): DetailAction[] {
             onConfirm: () => {
               setAsking(null)
               setDismissed(false)
+              setDeleted(null)
               void deletion.remove(kind === "kill")
             },
             onCancel: () => setAsking(null),
           }
         : null,
-    // There is one failure row, regardless of how it was deleted.
+    // There is one failure row, regardless of how it was deleted. The done row belongs to the
+    // action pressed, so that it comes before the row that says the Pod is gone (paneResult).
     result:
-      kind === "delete" && deletion.failure && !dismissed
-        ? { ...deletion.failure, onDismiss: () => setDismissed(true) }
-        : null,
+      deleted?.kind === kind && deleted.uid === uid
+        ? {
+            tone: "done",
+            // The Pod may still be terminating. That it is gone comes from paneResult.
+            text: "Deletion accepted",
+            removed: true,
+            onDismiss: () => setDeleted(null),
+          }
+        : kind === "delete" && deletion.failure && !dismissed
+          ? { ...deletion.failure, onDismiss: () => setDismissed(true) }
+          : null,
   }))
 }
