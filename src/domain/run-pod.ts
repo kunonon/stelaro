@@ -131,7 +131,8 @@ export function editRunPod(
 }
 
 // The text of the command field and the list of arguments. Arguments containing spaces are quoted.
-// No shell-like expansion.
+// Line breaks outside quotes separate arguments too. An argument with both kinds of quotes is
+// written as adjacent quoted parts, because there is no escape character. No shell-like expansion.
 export const splitCommand = (written: string): string[] =>
   [...written.matchAll(/(?:"[^"]*"|'[^']*'|[^\s"']+|["'])+/g)].map(([word]) =>
     word.replace(
@@ -144,9 +145,13 @@ export const joinCommand = (command: readonly string[]): string =>
     .map((word) =>
       word !== "" && !/[\s"']/.test(word)
         ? word
-        : word.includes('"')
-          ? `'${word}'`
-          : `"${word}"`,
+        : !word.includes('"')
+          ? `"${word}"`
+          : !word.includes("'")
+            ? `'${word}'`
+            : word.replace(/"+|[^"]+/g, (run) =>
+                run.startsWith('"') ? `'${run}'` : `"${run}"`,
+              ),
     )
     .join(" ")
 

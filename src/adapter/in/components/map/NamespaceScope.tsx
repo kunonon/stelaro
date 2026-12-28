@@ -3,6 +3,7 @@ import { Button } from "@/adapter/in/ui/button"
 import { ChevronDownIcon, NamespaceIcon } from "@/adapter/in/ui/icons"
 import { Input } from "@/adapter/in/ui/input"
 import { Popover } from "@/adapter/in/ui/popover"
+import { isImeKey } from "@/adapter/in/ui/shortcut"
 
 // Number of candidates listed at once. Beyond that, the user types to narrow them.
 const MAX_CANDIDATES = 100
@@ -10,7 +11,7 @@ const MAX_CANDIDATES = 100
 // Up and down arrows move between the input and the candidates. They stop at the ends.
 function moveByArrow(event: KeyboardEvent<HTMLElement>) {
   const by = { ArrowDown: 1, ArrowUp: -1 }[event.key]
-  if (!by || event.nativeEvent.isComposing) return
+  if (!by || isImeKey(event.nativeEvent)) return
   const stops = [
     ...event.currentTarget.querySelectorAll<HTMLElement>("input, button"),
   ]

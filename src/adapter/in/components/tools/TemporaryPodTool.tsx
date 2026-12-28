@@ -4,6 +4,8 @@ import { SuggestedInput } from "@/adapter/in/components/SuggestedInput"
 import { Button } from "@/adapter/in/ui/button"
 import { Input } from "@/adapter/in/ui/input"
 import { NativeSelect, NativeSelectOption } from "@/adapter/in/ui/native-select"
+import { isImeKey } from "@/adapter/in/ui/shortcut"
+import { Textarea } from "@/adapter/in/ui/textarea"
 import {
   type EnvironmentKind,
   joinCommand,
@@ -49,6 +51,9 @@ export function TemporaryPodTool({
   const [kind, setKind] = useState<EnvironmentKind>("ConfigMap")
   const [name, setName] = useState("")
   const command = fields?.command ?? []
+  const shownCommand = sameWords(splitCommand(typed), command)
+    ? typed
+    : joinCommand(command)
   const environment = fields?.environment ?? []
   const add = () => {
     const wanted = name.trim()
@@ -85,14 +90,14 @@ export function TemporaryPodTool({
             <label htmlFor={`${id}-command`} className="font-medium">
               Command
             </label>
-            <Input
+            {/* A single-line input would drop the line breaks inside an argument. rows is for
+                WebKit older than Safari 26.2, which has no field-sizing. */}
+            <Textarea
               id={`${id}-command`}
+              rows={Math.min(4, shownCommand.split("\n").length)}
+              className="max-h-24 min-h-8 py-1"
               placeholder="From the image"
-              value={
-                sameWords(splitCommand(typed), command)
-                  ? typed
-                  : joinCommand(command)
-              }
+              value={shownCommand}
               spellCheck={false}
               autoComplete="off"
               onChange={(event) => {
@@ -142,7 +147,8 @@ export function TemporaryPodTool({
                 autoComplete="off"
                 onChange={(event) => setName(event.currentTarget.value)}
                 onKeyDown={(event) => {
-                  if (event.key === "Enter") add()
+                  if (event.key === "Enter" && !isImeKey(event.nativeEvent))
+                    add()
                 }}
               />
               <Button

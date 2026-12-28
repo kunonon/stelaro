@@ -459,6 +459,9 @@ it("moves from the scope name field to candidates with the up and down arrows, l
   input.focus()
   const press = (key: string) =>
     fireEvent.keyDown(document.activeElement ?? input, { key })
+  // WebKit reports the key that ends an IME conversion this way.
+  fireEvent.keyDown(input, { key: "ArrowDown", keyCode: 229 })
+  expect(document.activeElement).toBe(input)
   press("ArrowDown")
   expect(document.activeElement).toBe(button("team-a"))
   press("ArrowDown")

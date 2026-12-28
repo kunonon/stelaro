@@ -167,7 +167,18 @@ describe("temporary Pod", () => {
     expect(splitCommand("  sleep   60 ")).toEqual(["sleep", "60"])
     // An unclosed quote is also kept as text being typed.
     expect(splitCommand(`sh "a`)).toEqual(["sh", '"a'])
-    for (const command of [["sh"], ["sh", "-c", "echo hi"], ["a", ""], ["'x'"]])
+    for (const command of [
+      ["sh"],
+      ["sh", "-c", "echo hi"],
+      ["a", ""],
+      ["'x'"],
+      ["sh", "-c", `echo 'x' "y"`],
+      [`echo 'a b' "y"`, "z"],
+      [`"'`],
+      [`'"`],
+      ["a\nb"],
+      ["a\\ b", "\\"],
+    ])
       expect(splitCommand(joinCommand(command))).toEqual(command)
   })
 

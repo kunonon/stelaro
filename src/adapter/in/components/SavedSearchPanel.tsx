@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react"
 import { Button } from "@/adapter/in/ui/button"
 import { Input } from "@/adapter/in/ui/input"
+import { isImeKey } from "@/adapter/in/ui/shortcut"
 import { renameSearch } from "@/domain/saved-search"
 import type { SavedSearch } from "@/domain/settings"
 
@@ -68,7 +69,7 @@ export function SavedSearchPanel({
       aria-label="Saved searches"
       className="flex max-h-64 flex-col gap-2 overflow-y-auto border-b px-3 py-2 text-sm"
       onKeyDown={(event) => {
-        if (event.key !== "Escape" || event.nativeEvent.isComposing) return
+        if (event.key !== "Escape" || isImeKey(event.nativeEvent)) return
         event.stopPropagation()
         // While renaming, cancel the rename without closing the frame.
         if (renaming === null) onClose()

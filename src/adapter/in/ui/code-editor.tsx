@@ -5,6 +5,7 @@ import {
   toMonacoRange,
 } from "@/adapter/in/ui/editor-assist"
 import { monaco } from "@/adapter/in/ui/monaco"
+import { isImeKey } from "@/adapter/in/ui/shortcut"
 import type { TextRange } from "@/domain/yaml-cursor"
 
 // One squiggle in the editor.
@@ -146,7 +147,7 @@ function CodeEditor({
     // the pane too).
     // Monaco stops Escape for completion and search, but not for the hover.
     const closeHover = (event: KeyboardEvent) => {
-      if (event.key !== "Escape" || event.isComposing) return
+      if (event.key !== "Escape" || isImeKey(event)) return
       const hover = created.getContribution<HoverContribution>(HOVER_ID)
       if (!hover?.isHoverVisible) return
       event.preventDefault()

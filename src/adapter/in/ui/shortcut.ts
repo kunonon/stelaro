@@ -47,3 +47,10 @@ export function reachesLayer(element: Element, event: KeyboardEvent): boolean {
   const layer = element.closest('[role="dialog"]')
   return event.target instanceof Node && Boolean(layer?.contains(event.target))
 }
+
+// Whether the key belongs to an IME conversion (committing or canceling it), so the app must not
+// use it. WebKit sends the keydown that ends the conversion with isComposing false and keyCode 229,
+// so check both.
+export const isImeKey = (
+  event: Pick<KeyboardEvent, "isComposing" | "keyCode">,
+): boolean => event.isComposing || event.keyCode === 229

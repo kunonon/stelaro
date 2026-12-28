@@ -267,6 +267,52 @@ it("removing the marker or deadline from the YAML shows a reason and does not cr
   expect(fake.temporaryPods.created).toEqual([])
 })
 
+it.each([
+  ["both kinds of quotes", `echo 'x' "y"`],
+  ["a line break", "echo a\nls"],
+])("editing the Command field keeps an argument with %s", async (_, script) => {
+  const fake = fakeApi()
+  serve(fake)
+  await openCluster(fake.api)
+  await openTool()
+  type(
+    "Manifest",
+    manifestText().replace(
+      /( *)- sh\n/,
+      (line, indent) =>
+        `${line}${indent}- -c\n${indent}- ${JSON.stringify(script)}\n`,
+    ),
+  )
+  const command = screen.getByRole<HTMLTextAreaElement>("textbox", {
+    name: "Command",
+  })
+  // WebKit without field-sizing takes the height from rows.
+  expect(command.rows).toBe(script.split("\n").length)
+  type("Command", `${command.value} z`)
+  press("Create and connect")
+  await waitFor(() => expect(fake.terminals.opened).toHaveLength(1))
+  expect(fake.temporaryPods.created[0]).toMatchObject({
+    spec: { containers: [{ command: ["sh", "-c", script, "z"] }] },
+  })
+})
+
+it("Enter that commits an IME conversion does not add an environment source", async () => {
+  const fake = fakeApi()
+  await openCluster(fake.api)
+  await openTool()
+  type("Environment from", "settings")
+  const input = screen.getByRole("textbox", { name: "Environment from" })
+  const row = () =>
+    screen.queryByRole("button", { name: "Remove ConfigMap settings" })
+  fireEvent.keyDown(input, { key: "Enter", isComposing: true })
+  expect(row()).toBeNull()
+  // WebKit ends the conversion with isComposing false and keyCode 229.
+  fireEvent.keyDown(input, { key: "Enter", keyCode: 229 })
+  expect(row()).toBeNull()
+  fireEvent.keyDown(input, { key: "Enter" })
+  expect(row()).toBeTruthy()
+})
+
 const NODE = {
   apiVersion: "v1",
   kind: "Node",
@@ -347,52 +393,6 @@ it("a Node's Terminal shows the contents, creates a Pod, connects and deletes on
   )
 })
 
-it("moving a Node terminal to the bottom dock names the tab after the Node, not the intermediate Pod", async () => {
-  const fake = fakeApi()
-  await openCluster(fake.api)
-  await openNodeTerminal(fake)
-  type("Namespace", "ops")
-  press("Create and connect")
-  await waitFor(() => expect(fake.terminals.opened).toHaveLength(1))
-  act(() => fake.terminals.emit(connected))
-  press("Move to bottom panel")
-  expect(
-    await screen.findByRole("tab", { name: "Terminal: node nodes-1" }),
-  ).toBeTruthy()
-})
-
-it("after deleting a debug Pod, it is not listed as a Pod of unknown ownership even before re-reading", async () => {
-  const fake = fakeApi()
-  const { readObjects } = fake.api
-  fake.api.readObjects = async (connectionId, kind, options) => {
-    if (!options.labelSelector?.includes(TEMPORARY_LABEL))
-      return readObjects(connectionId, kind, options)
-    const { metadata } = (fake.temporaryPods.created[0] ?? {}) as {
-      metadata?: { name: string; namespace: string }
-    }
-    return {
-      kind: "read",
-      readAt: 0,
-      table: {
-        columns: [],
-        rows: metadata
-          ? [
-              {
-                ...metadata,
-                key: "uid-of-copy",
-                cells: [],
-                object: { metadata: { uid: "uid-of-copy" } },
-              },
-            ]
-          : [],
-        truncated: false,
-      } as never,
-    }
-  }
-  await openCluster(fake.api)
-  await openNodeTerminal(fake)
-  press("Create and connect")
-  await waitFor(() => expect(fake.terminals.opened).toHaveLength(1))
 it("while a Node Pod is being created, a leftover shell Pod cannot be opened, and can be again after the new one ends", async () => {
   const fake = fakeApi()
   const { next } = fake.temporaryPods
@@ -442,6 +442,52 @@ it("while a Node Pod is being created, a leftover shell Pod cannot be opened, an
   expect(button(open)).toBeTruthy()
 })
 
+it("moving a Node terminal to the bottom dock names the tab after the Node, not the intermediate Pod", async () => {
+  const fake = fakeApi()
+  await openCluster(fake.api)
+  await openNodeTerminal(fake)
+  type("Namespace", "ops")
+  press("Create and connect")
+  await waitFor(() => expect(fake.terminals.opened).toHaveLength(1))
+  act(() => fake.terminals.emit(connected))
+  press("Move to bottom panel")
+  expect(
+    await screen.findByRole("tab", { name: "Terminal: node nodes-1" }),
+  ).toBeTruthy()
+})
+
+it("after deleting a debug Pod, it is not listed as a Pod of unknown ownership even before re-reading", async () => {
+  const fake = fakeApi()
+  const { readObjects } = fake.api
+  fake.api.readObjects = async (connectionId, kind, options) => {
+    if (!options.labelSelector?.includes(TEMPORARY_LABEL))
+      return readObjects(connectionId, kind, options)
+    const { metadata } = (fake.temporaryPods.created[0] ?? {}) as {
+      metadata?: { name: string; namespace: string }
+    }
+    return {
+      kind: "read",
+      readAt: 0,
+      table: {
+        columns: [],
+        rows: metadata
+          ? [
+              {
+                ...metadata,
+                key: "uid-of-copy",
+                cells: [],
+                object: { metadata: { uid: "uid-of-copy" } },
+              },
+            ]
+          : [],
+        truncated: false,
+      } as never,
+    }
+  }
+  await openCluster(fake.api)
+  await openNodeTerminal(fake)
+  press("Create and connect")
+  await waitFor(() => expect(fake.terminals.opened).toHaveLength(1))
   act(() => fake.terminals.emit(connected))
   // On return, read the list including your own Pod.
   fireEvent.click(screen.getByRole("tab", { name: "Overview" }))

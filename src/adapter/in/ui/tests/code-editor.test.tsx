@@ -252,6 +252,22 @@ describe("CodeEditor", () => {
     expect(outside).toHaveBeenCalledTimes(1)
   })
 
+  it("Escape that ends an IME conversion does not close the hover", () => {
+    const outside = vi.fn()
+    const { container } = render(
+      // biome-ignore lint/a11y/noStaticElementInteractions: a container to see whether it reaches outside
+      <div onKeyDown={outside}>
+        <CodeEditor value="" />
+      </div>,
+    )
+    const inner = container.firstElementChild?.firstElementChild as HTMLElement
+    fake.hover.isHoverVisible = true
+    fireEvent.keyDown(inner, { key: "Escape", keyCode: 229 })
+    fake.hover.isHoverVisible = false
+    expect(fake.trigger).not.toHaveBeenCalled()
+    expect(outside).toHaveBeenCalledTimes(1)
+  })
+
   it("replace replaces the range and moves the cursor after it", () => {
     const ref = createRef<CodeEditorHandle>()
     render(<CodeEditor ref={ref} value="a: 1" />)

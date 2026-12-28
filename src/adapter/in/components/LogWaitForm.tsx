@@ -1,6 +1,7 @@
 import { useState } from "react"
 import { Button } from "@/adapter/in/ui/button"
 import { Input } from "@/adapter/in/ui/input"
+import { isImeKey } from "@/adapter/in/ui/shortcut"
 
 // Row for entering a word to wait for in the log. Enter starts waiting and Escape stops.
 export function LogWaitForm({
@@ -25,7 +26,7 @@ export function LogWaitForm({
         onClose()
       }}
       onKeyDown={(event) => {
-        if (event.key !== "Escape" || event.nativeEvent.isComposing) return
+        if (event.key !== "Escape" || isImeKey(event.nativeEvent)) return
         // Do not close the pane too.
         event.preventDefault()
         event.stopPropagation()

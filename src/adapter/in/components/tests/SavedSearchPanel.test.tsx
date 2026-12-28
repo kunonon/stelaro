@@ -48,3 +48,15 @@ it("Escape cancels only the rename, and finishing it returns focus to that row's
   fireEvent.keyDown(button("Rename three"), { key: "Escape" })
   expect(onClose).toHaveBeenCalledTimes(1)
 })
+
+it("Escape that cancels an IME conversion keeps the rename and the panel", () => {
+  const onClose = vi.fn()
+  render(<Panel onClose={onClose} />)
+  fireEvent.click(button("Rename two"))
+  fireEvent.change(field(), { target: { value: "検索" } })
+  fireEvent.keyDown(field(), { key: "Escape", isComposing: true })
+  // WebKit ends the conversion with isComposing false and keyCode 229.
+  fireEvent.keyDown(field(), { key: "Escape", keyCode: 229 })
+  expect(field()).toHaveProperty("value", "検索")
+  expect(onClose).not.toHaveBeenCalled()
+})
