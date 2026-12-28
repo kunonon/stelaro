@@ -132,7 +132,7 @@ fn holds_whole_secret(line: &str) -> bool {
 
 /// Things recognisable by name. Matches up to just before the value, and masks the following value
 /// only when the name looks secret.
-static NAMES: LazyLock<[Regex; 4]> = LazyLock::new(|| {
+static NAMES: LazyLock<[Regex; 6]> = LazyLock::new(|| {
     [
         // --password VALUE
         r"--([A-Za-z][0-9A-Za-z_-]*)\s+",
@@ -142,9 +142,31 @@ static NAMES: LazyLock<[Regex; 4]> = LazyLock::new(|| {
         r#"["']([A-Za-z_][0-9A-Za-z_.-]*)\\*["']\s*:\s*"#,
         // PASSWORD: VALUE
         r"(?-u:\b)([A-Za-z_][0-9A-Za-z_.-]*):[ \t]*",
+        // The = with spaces around it. These come last, because their value can take in the name of
+        // another secret and leave its value visible (credentials = Credentials(token="VALUE")).
+        // "password" = "VALUE" in TOML and HCL
+        r#"["']([A-Za-z_][0-9A-Za-z_.-]*)\\*["'][ \t]*=[ \t]+"#,
+        // PASSWORD = VALUE. sets() decides whether the = sets the name.
+        r"([0-9A-Za-z_][0-9A-Za-z_.-]*)([ \t]+=[ \t]*|=[ \t]+)",
     ]
     .map(compiled)
 });
+
+/// The next pair after an empty value (token= user=bob). It needs something after its =, because a
+/// base64 value can end in one =.
+static PAIR: LazyLock<Regex> =
+    LazyLock::new(|| compiled(r#"^[0-9A-Za-z_.-]+=\\*["']?[^=\s"'&,;}\]\\]"#));
+
+/// Whether an = with spaces around it sets the name before it. equals is the = with the spaces, and
+/// rest is the text after them.
+fn sets(equals: &str, rest: &str) -> bool {
+    if equals.starts_with('=') {
+        // The price is that a value that looks like a pair stays visible (password= abc=def).
+        return !PAIR.is_match(rest);
+    }
+    // Comparisons and arrows (token == x, token => x).
+    !(equals.ends_with('=') && rest.starts_with(['=', '>', '~']))
+}
 
 /// The length of the value read to decide whether to mask "name: value".
 const JUDGED: usize = 200;
@@ -182,9 +204,14 @@ pub(crate) fn redact_text(text: &str) -> String {
             };
             from = whole.end();
             let named = is_secret_name(name.as_str());
+            let rest = &shown[from..];
             // The end of the value is searched only for names that are masked. Searching always
             // would make time quadratic in the length for one long word such as a=a=a=….
-            if !named || (index == 0 && shown[from..].starts_with('-')) {
+            if !named
+                // --password = VALUE is left to the last pattern.
+                || (index == 0 && ["-", "= ", "=\t"].iter().any(|start| rest.starts_with(start)))
+                || (index == 5 && !sets(&found[2], rest))
+            {
                 continue;
             }
             if index == 3 {
@@ -461,6 +488,21 @@ mod tests {
         }
     }
 
+    // Not in the shared examples, because running the first three again masks more, and the UI does not
+    // mask the last one.
+    #[test]
+    fn a_spaced_name_does_not_expose_the_secret_after_it() {
+        for text in [
+            r#"{"msg":"token = ","password":"hunter2"}"#,
+            r#"{"msg":"token= ","password":"hunter2"}"#,
+            r#"echo "token = " password="hunter2""#,
+            "credentials = {password: hunter2}",
+        ] {
+            let shown = redact_text(text);
+            assert!(!shown.contains("hunter2"), "{shown}");
+        }
+    }
+
     #[test]
     fn masks_lowercase_password_lines_and_private_keys_that_start_midway() {
         for (text, shown) in [
@@ -496,6 +538,9 @@ mod tests {
             "A:",
             "token:",
             "token=\\",
+            "token = ",
+            "token= ",
+            "token= a",
             "\"token\":\"",
         ] {
             redact_text(&part.repeat(100_000 / part.len()));

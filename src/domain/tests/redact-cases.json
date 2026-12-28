@@ -134,5 +134,51 @@
   [
     "secret: production-cluster/web-credentials-2",
     "secret: production-cluster/web-credentials-2"
-  ]
+  ],
+  ["db.password = hunter2", "db.password = <hidden>"],
+  ["password   = \"two words\" # note", "password   = <hidden> # note"],
+  ["export DB_PASSWORD = hunter2 ok", "export DB_PASSWORD = <hidden> ok"],
+  ["token\t=\tabc ok", "token\t=\t<hidden> ok"],
+  ["password =hunter2", "password =<hidden>"],
+  ["password= hunter2", "password= <hidden>"],
+  ["password= abcd==", "password= <hidden>"],
+  ["--password = hunter2 ok", "--password = <hidden> ok"],
+  ["\"password\" = \"hunter2\"", "\"password\" = <hidden>"],
+  ["[db]\npassword = x\nport = 1", "[db]\npassword = <hidden>\nport = 1"],
+  [
+    "msg=\"set password = \\\"hunter 22\\\" ok\"",
+    "msg=\"set password = <hidden> ok\""
+  ],
+  [
+    "{\"msg\":\"token= YWJj=\",\"n\":1}",
+    "{\"msg\":\"token= <hidden>\",\"n\":1}"
+  ],
+  ["AccountKey= YWJj=;Name=x", "AccountKey= <hidden>;Name=x"],
+  ["token= YWJj=, user=bob", "token= <hidden>, user=bob"],
+  ["token= YWJj=&a=1", "token= <hidden>&a=1"],
+  ["credentials = Credentials(token=\"abc123\")", "credentials = <hidden>"],
+  ["credentials = {password=\"hunter2\"}", "credentials = <hidden>}"],
+  ["TOKEN = PASSWORD: hunter2", "TOKEN = <hidden> <hidden>"],
+  ["DB_TOKEN= DB_PASSWORD='&x9kQ'", "DB_TOKEN= DB_PASSWORD=<hidden>"],
+  ["token= password=\" hunter2\"", "token= password=<hidden>"],
+  ["token == abc", "token == abc"],
+  ["token === abc", "token === abc"],
+  ["token => call(token)", "token => call(token)"],
+  ["token =~ ^x", "token =~ ^x"],
+  ["token <= 5", "token <= 5"],
+  ["token != x", "token != x"],
+  ["token = ", "token = "],
+  ["token = \nnext = 1", "token = \nnext = 1"],
+  ["token =\r\nnext", "token =\r\nnext"],
+  ["password=\nuser=x", "password=\nuser=x"],
+  ["token= user=bob retries=3", "token= user=bob retries=3"],
+  ["token= user=\"bob smith\"", "token= user=\"bob smith\""],
+  ["token= user=\\\"bob\\\"", "token= user=\\\"bob\\\""],
+  ["token= password=<hidden>", "token= password=<hidden>"],
+  ["=== token ===", "=== token ==="],
+  ["secretName = web-tls", "secretName = web-tls"],
+  ["TOKEN_FILE = /var/run/token", "TOKEN_FILE = /var/run/token"],
+  ["[ \"$TOKEN\" = \"\" ]", "[ \"$TOKEN\" = \"\" ]"],
+  ["c.e.TokenService : Started", "c.e.TokenService : Started"],
+  ["\"token\" == \"x\"", "\"token\" == \"x\""]
 ]

@@ -56,15 +56,25 @@ const LONG_KEY =
 // token:token:… input.
 const JUDGED = 200
 const NAMES: readonly RegExp[] = [
-  // --password VALUE, --token VALUE
-  /--(?<name>[A-Za-z](?:\w|-(?!-))*)\s+(?!-)/g,
+  // --password VALUE, --token VALUE. --password = VALUE is left to the last pattern.
+  /--(?<name>[A-Za-z](?:\w|-(?!-))*)\s+(?!-|=[ \t])/g,
   // PASSWORD=VALUE, JSON "password": "VALUE", and PASSWORD: VALUE with an upper-case name. A
   // lower-case name followed by : cannot be told apart from reason sentences such as "failed to get
-  // token: unauthorized", so it is masked only when the value looks like a key (LONG_KEY).
+  // token: unauthorized", so it is masked only when the value looks like a key (LONG_KEY). A name
+  // followed by a space and : is not matched, because loggers write "TokenService : message".
   /(?<![\w.-])[.-]*(?<name>\w[\w.-]*)=/g,
   /["'](?<name>[A-Za-z_][\w.-]*)\\*["']\s*:\s*/g,
   /\b(?<name>[A-Z][A-Z\d_]*):[ \t]*/g,
   WORDS,
+  // The = with spaces around it: "password" = "VALUE" (TOML, HCL) and password = VALUE (INI). These
+  // come last, because their value can take in the name of another secret and leave its value
+  // visible (credentials = Credentials(token="VALUE")).
+  /["'](?<name>[A-Za-z_][\w.-]*)\\*["'][ \t]*=[ \t]+/g,
+  // After a space, ==, => and =~ are comparisons and arrows. In "token= user=bob" the value is empty
+  // and the next pair follows, so nothing is masked. The price is that a value that looks like a
+  // pair stays visible (password= abc=def). A pair needs something after its =, because a base64
+  // value can end in one =.
+  /(?<![\w.-])[.-]*(?<name>\w[\w.-]*)(?:[ \t]+=(?![=>~])[ \t]*|=[ \t]+(?![\w.-]+=\\*["']?[^=\s"'&,;}\]\\]))/g,
 ]
 
 // Masks secret-looking values in a string. hidden is the number masked.

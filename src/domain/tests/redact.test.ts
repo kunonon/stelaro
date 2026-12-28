@@ -15,6 +15,7 @@ it("masks only values known to be secret by name or shape, and returns the count
     ["DB_PASSWORD=hunter2 retries=3", "DB_PASSWORD=<hidden> retries=3"],
     ['PASSWORD="two words" ok', "PASSWORD=<hidden> ok"],
     ["DB_PASS: hunter2", "DB_PASS: <hidden>"],
+    ["db.password = hunter2", "db.password = <hidden>"],
     ['{"apiKey":"abc","user":"bob"}', '{"apiKey":<hidden>,"user":"bob"}'],
     ["curl --token abc --retry 3", "curl --token <hidden> --retry 3"],
     ["GET /x?access_token=abc&page=2", "GET /x?access_token=<hidden>&page=2"],
@@ -58,6 +59,17 @@ it("masks only values known to be secret by name or shape, and returns the count
   expect(redactText(`key:\n${key}\nend`).text).toBe(
     "key:\n-----BEGIN RSA PRIVATE KEY-----<hidden>-----END RSA PRIVATE KEY-----\nend",
   )
+})
+
+// Not in the shared examples, because the closing quote of the message is masked as if it opened a
+// value, so running the result through again masks more.
+it("masks the secret after a message that ends in an empty value", () => {
+  for (const text of [
+    '{"msg":"token = ","password":"hunter2"}',
+    '{"msg":"token= ","password":"hunter2"}',
+    'echo "token = " password="hunter2"',
+  ])
+    expect(redactText(text).text).not.toContain("hunter2")
 })
 
 it("does not mask secret location names or reason sentences; running masked text through again changes nothing", () => {
@@ -138,6 +150,8 @@ it.each([
   "a-",
   "--a",
   "a=",
+  "a = ",
+  "token ",
   "a+",
   ".",
   "-",
@@ -149,6 +163,7 @@ it.each([
   "'a':",
   "token:",
   '"a"',
+  '"a" ',
   "A:",
   "\\",
   '\\"',
