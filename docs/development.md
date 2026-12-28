@@ -45,7 +45,7 @@ The k3s node name is fixed to `k3s`, and the node password is kept in a volume (
 Run automatic formatting and lint fixes with `docker compose exec dev pnpm lint:fix`.
 Rust build artifacts accumulate under new names every time dependencies or versions change. Old ones are deleted automatically at the start of `make up`, `make host` and `make build` and at the end of `make check` (`scripts/prune-target.mjs`). It keeps the newest 3 of each kind (5 for incremental build records) and does not delete those of dependency crates. To delete them right away, run `docker compose exec dev node scripts/prune-target.mjs`.
 
-There is no CI that runs the checks automatically. Before opening a PR, run `make check` by hand in the container.
+CI runs the same checks on every pull request (see [Releasing](releasing.md#ci)). Run `make check` in the container before opening a PR.
 
 Rust tests that actually connect to the development cluster are not included in `make check`. Run them with this command.
 
@@ -177,12 +177,13 @@ Components in `ui/` are generated with shadcn/ui (Base UI version) and then modi
 docker compose exec dev pnpm exec shadcn add <component-name>
 ```
 
-After adding a component, do the following 4 things.
+After adding a component, do the following 5 things.
 
 1. If the component brought a new rendering library (`cmdk`, `react-resizable-panels` and so on), add it to the list of rendering libraries in `biome.json`. The list appears in 5 places: the top-level setting, and the `overrides` for `src/adapter/in/**`, `src/adapter/out/**`, `src/port/**` and `src/domain/**`.
 2. Format with `docker compose exec dev pnpm lint:fix`.
 3. If the props of the generated component expose Base UI types (`XxxPrimitive.Props` and so on) as they are, redefine them as the standard attributes of the HTML element plus custom props. If the UI depends on props specific to Base UI, switching libraries would require changing every screen.
 4. If `cn` is imported from `@/adapter/in/ui/lib/utils`, change it to `from "cn"`. The target of `aliases.utils` in `components.json` does not exist, and existing components use the `cn` package directly.
+5. Change dark-theme fills `dark:bg-input/NN` (including `dark:hover:bg-input/NN` and the like) to `dark:bg-field/NN`. `--input` is the border color, and fills use `--field`. If you forget, `ui/tests/theme-contrast.test.ts` fails.
 
 Write UI text in English. Capitalize the first letter of each word in screen names (Cluster Map, Operation Log, Global Settings) and menu items (such as New Tab). For other headings, buttons, accessible names and sentences, capitalize only the first letter. For an operation that is in a menu, use the same name on the button as in the menu. How to write kind names inside a sentence ("Pod port" and "Delete pod", for example) is not decided yet.
 
@@ -231,7 +232,7 @@ When adding values to show in a section or column, do not add types or commands 
 - For a Secret, whatever is selected, the values in `data` and `stringData` are returned as null, and the `kubectl.kubernetes.io/last-applied-configuration` annotation is removed. Only `getResource`, used by the detail pane and Reveal, can read the values.
 - The result comes back as `read` or `refused`. The `code` of `refused` distinguishes missing (404) from not readable (403 and so on). A 404 from `readObject` is not shown in red in the Operation Log; Result shows `404 not found`.
 - To add fields to Pod rows in the list, add them to the list in `src/domain/row-fields.ts`. Added fields remain in the row's `object`. The same file records a guide to their weight at 5,000 items.
-- On the UI side, use `hooks/useRead.ts`. Pass to `every` one of: when the section is opened (`open`), an interval (`10s`, `30s`, `60s`), or on click (`press`). Nothing is read while it is not on screen. After a failure that cannot be retried, nothing is read until Refresh or Reconnect. The previous value remains after a failure.
+- On the UI side, use `hooks/useRead.ts`. Pass to `every` one of: when the section is opened (`open`), an interval (`10s`, `15s`, `30s`, `60s`), or on click (`press`). Nothing is read while it is not on screen. After a failure that cannot be retried, nothing is read until Refresh or Reconnect. The previous value remains after a failure.
 - Build messages saying that something could not be read or was cut off at a limit with the functions in `src/domain/read-note.ts`.
 - To check a referenced Secret, use `readSecret`. To extract references, use `referencesOf` in `domain/references.ts`.
 - To read one item or a list from a section, use `hooks/object-reader.ts`; for storage kinds, `hooks/storage-reads.ts`; for kinds that exist only when the cluster has the API, `hooks/offered-kinds.ts`.

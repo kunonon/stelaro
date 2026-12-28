@@ -201,7 +201,7 @@ While a list whose count exceeds the limit, and of which only the first part was
 
 Pressing one of the following keys while a row has focus opens the detail pane on that tab. Held-down keys and keys with modifiers are not accepted.
 
-- `L`: Logs (Pod, Deployment, StatefulSet, DaemonSet, ReplicaSet, Job, Argo Rollout)
+- `L`: Logs (Pod, Deployment, StatefulSet, DaemonSet, ReplicaSet, Job, JobSet, PyTorchJob, Argo Rollout)
 - `E`: Events
 - `Y`: YAML
 - `T`: Terminal (Pod only; it only opens the tab, and you start the connection with a button)

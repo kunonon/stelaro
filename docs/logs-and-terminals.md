@@ -86,7 +86,7 @@ A Node's detail pane also has a "Terminal" tab (see [Node terminals](#node-termi
   - "Mount volumes" does not add `subPath` mounts.
   - It is not added to a different pod recreated with the same name.
   - Even if pulling the image fails, the kubelet retries, so the app waits up to 30 seconds (showing "Retrying to pull the image: ErrImagePull: …"). As a result, when the image name is wrong (such as `busyboxx`), the failure appears about 30 seconds late. `InvalidImageName` and `CreateContainerConfigError` fail immediately. The total wait is up to 180 seconds.
-  - If the pod cannot be read while waiting, it retries up to 3 consecutive times. The failure message adds that the added container (`debugger-xxxxx`) stays in the pod, and on timeout also the reason it was waiting.
+  - If the pod cannot be read while waiting, it retries, and gives up on the third consecutive failure. The failure message adds that the added container (`debugger-xxxxx`) stays in the pod, and on timeout also the reason it was waiting.
   - Ephemeral containers and sidecars cannot be targets of Debug. While one is selected, Debug is disabled, and focusing or hovering the button shows the reason.
 
 A copy of a pod ("Debug a copy") investigates a container that crashes right after starting, without changing the original pod (the equivalent of `kubectl debug --copy-to`).
