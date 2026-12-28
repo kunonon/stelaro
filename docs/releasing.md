@@ -55,6 +55,13 @@ The app is signed ad hoc (`bundle.macOS.signingIdentity` is `-` in `src-tauri/ta
 
 With an Apple Developer Program membership, both go away: pass the certificate and the notarization credentials to the build step as described in [Tauri's guide](https://v2.tauri.app/distribute/sign/macos/). The `APPLE_SIGNING_IDENTITY` environment variable takes precedence over the value in `tauri.conf.json`.
 
+## Third-party licenses
+
+`tauri build` runs `scripts/third-party-licenses.mjs` before bundling. It collects the license texts of everything compiled into the app and puts them into `stelaro.app/Contents/Resources`. `build-macos.yml` checks that they are there.
+
+- Code copied or adapted from another project is listed in `THIRD_PARTY_NOTICES.txt`. Apart from what came from shadcn/ui (the components in `src/adapter/in/ui` and the theme in `src/index.css`), a comment at the place where it is used says so too. Add an entry when you copy more.
+- If a linked crate has no license file, the build stops and names it. Look up its copyright line and license, and add them to Part 2 of `THIRD_PARTY_NOTICES.txt`.
+
 ## Repository settings
 
 The workflows rely on settings that are not in the repository:

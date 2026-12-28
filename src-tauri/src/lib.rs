@@ -2927,10 +2927,11 @@ const MENU_COMMAND_EVENT: &str = "menu-command";
 // The item that quits the app. It is not forwarded to the UI and is treated as a close request.
 const QUIT_MENU_ID: &str = "quit";
 
-// The macOS menu. The same layout as Tauri's default menu (Menu::default), replacing only the close
-// items. By default Cmd+W closes the window and loses the connections and terminals of all tabs at
-// once. As in browsers and terminals, Cmd+W closes the current tab, and the window is closed with
-// Shift+Cmd+W.
+// The macOS menu. Adapted from Menu::default in tauri 2.13.0 (src/menu/menu.rs, Copyright (c) 2017
+// - Present Tauri Apps Contributors, used under the MIT License; see THIRD_PARTY_NOTICES.txt). It
+// keeps that layout, replaces the close and quit items and adds this app's own items. By default
+// Cmd+W closes the window and loses the connections and terminals of all tabs at once. As in
+// browsers and terminals, Cmd+W closes the current tab, and the window is closed with Shift+Cmd+W.
 fn app_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
     let package = app.package_info();
     let config = app.config();

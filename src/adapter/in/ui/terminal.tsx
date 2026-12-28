@@ -31,7 +31,8 @@ const XTERM_COLORS = {
     cursor: "#171717",
     selectionBackground: "#d4d4d4",
     // xterm's default ANSI white, brightWhite and brightYellow are unreadable on a white
-    // background, so they are chosen for light backgrounds.
+    // background, so these 16 colors are the ones Visual Studio Code used as its default light
+    // terminal palette (MIT, Copyright (c) Microsoft Corporation; see THIRD_PARTY_NOTICES.txt).
     black: "#000000",
     red: "#cd3131",
     green: "#00bc00",

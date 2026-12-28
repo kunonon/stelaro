@@ -6,6 +6,9 @@ export default defineConfig({
   plugins: [react(), tailwindcss()],
   // The paths in tsconfig.json are the sole definition of the "@" base.
   resolve: { tsconfigPaths: true },
+  // Emits dist/.vite/license.md with the license of every package whose JavaScript is in the
+  // bundle. scripts/third-party-licenses.mjs puts it into the notices file that ships in the app.
+  build: { license: true },
 
   // So Rust-side errors are not erased by Vite clearing the screen.
   clearScreen: false,

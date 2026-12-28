@@ -6,6 +6,7 @@
     "beforeDevCommand": "node scripts/prune-target.mjs && pnpm dev",
     "devUrl": "http://localhost:1420",
     "beforeBuildCommand": "node scripts/prune-target.mjs && pnpm build",
+    "beforeBundleCommand": "node scripts/third-party-licenses.mjs",
     "frontendDist": "../dist"
   },
   "app": {
@@ -47,7 +48,12 @@
     ],
     "macOS": {
       "minimumSystemVersion": "13.3",
-      "signingIdentity": "-"
+      "signingIdentity": "-",
+      "files": {
+        "Resources/LICENSE": "../LICENSE",
+        "Resources/THIRD_PARTY_LICENSES.txt": "target/third-party/THIRD_PARTY_LICENSES.txt",
+        "Resources/COPYRIGHT-rust-library.html": "target/third-party/COPYRIGHT-rust-library.html"
+      }
     }
   }
 }

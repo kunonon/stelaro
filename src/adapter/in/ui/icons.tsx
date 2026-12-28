@@ -135,6 +135,8 @@ export function LockIcon(props: IconProps) {
 // hard to tell from a closed lock.
 // So this draws the shackle swung out to the right of the body. Line width and end shape match
 // lucide icons.
+// Redrawn from the Lucide lock icons (ISC License, with parts from Feather under the MIT License;
+// see THIRD_PARTY_NOTICES.txt).
 export function LockOpenIcon(props: IconProps) {
   return (
     <svg

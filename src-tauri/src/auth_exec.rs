@@ -1,3 +1,14 @@
+// Parts of this file are derived from kube-client 5.2.0 (https://github.com/kube-rs/kube),
+// kube-client/src/client/auth/mod.rs: launch (with Launch::command) follows auth_exec, parse
+// follows the exec branch of Auth::try_from and bearer_header, and source and EXPIRY_MARGIN follow
+// the Exec arm of RefreshableToken::to_header and SIXTY_SEC.
+// Copyright 2018 The kube-rs Authors. Licensed under the Apache License, Version 2.0. The license
+// text is in THIRD_PARTY_NOTICES.txt at the repository root.
+// These parts were modified for stelaro, including: the launch settings are built as a value
+// (Launch) instead of configuring the command directly, the answer is read as YAML through
+// Kubeconfig, and a certificate or an empty answer is returned as a Credential.
+// The rest of this file is under the MIT License (LICENSE).
+
 //! Runs the command of the kubeconfig exec and reads the credential it returns (ExecCredential).
 //! Leaving it to kube runs the same command several times just to create a Client, and the returned
 //! certificate cannot be taken out of kube. To run it exactly once per connect and reconnect, the

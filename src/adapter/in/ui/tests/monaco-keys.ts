@@ -51,7 +51,8 @@ export async function checkMonacoKeys(os: KeyOs) {
     matches: false,
     addEventListener() {},
   })) as unknown as typeof window.matchMedia
-  await import("monaco-editor")
+  // The features that monaco.ts loads.
+  await import("monaco-editor/features/register.all.js")
   const { KeybindingsRegistry } = (await import(
     // @ts-expect-error no type declarations
     "monaco-editor/platform/keybinding/common/keybindingsRegistry.js"

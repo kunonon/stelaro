@@ -65,4 +65,4 @@ Issues and pull requests are welcome, in English. Branch from `develop`, make su
 
 ## License
 
-[MIT](LICENSE)
+stelaro is released under the [MIT License](LICENSE). Some source files contain code adapted from other projects, which stays under their licenses (Apache-2.0, MIT and ISC). They are listed in [THIRD_PARTY_NOTICES.txt](THIRD_PARTY_NOTICES.txt). The released app also contains third-party libraries and the Geist font (SIL Open Font License 1.1). Their licenses are in `stelaro.app/Contents/Resources/THIRD_PARTY_LICENSES.txt`.

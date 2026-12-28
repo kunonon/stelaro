@@ -1,10 +1,11 @@
-import * as monaco from "monaco-editor"
+// Only the editor core, its features and the YAML language are loaded. The main entry of the
+// package also brings the CSS, HTML, JSON and TypeScript language workers, which this app never
+// starts.
+import "monaco-editor/features/register.all.js"
+import "monaco-editor/languages/definitions/yaml/register.js"
+import * as monaco from "monaco-editor/editor/editor.api.js"
 import EditorWorker from "monaco-editor/editor/editor.worker.js?worker"
 
-// ponytail: loads all of monaco-editor (including every language definition). Only YAML is used,
-// so.
-// if startup or the size of the distribution becomes a problem, narrow the languages and features
-// loaded.
 self.MonacoEnvironment = { getWorker: () => new EditorWorker() }
 
 // Components that use Monaco (CodeEditor, DiffViewer) import this one, which has finished the

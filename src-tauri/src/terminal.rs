@@ -1,3 +1,15 @@
+// Parts of this file are derived from kube-client 5.2.0 (https://github.com/kube-rs/kube),
+// kube-client/src/api/remote_command.rs: PIPE_BUFFER, Process (its fields, Drop, start, the stream
+// accessors, take_status and join), LoopEnds, the channel constants, message_loop, heard, and the
+// error messages they return. They correspond to MAX_BUF_SIZE, AttachedProcess, start_message_loop,
+// filter_message and the Error enum there.
+// Copyright 2018 The kube-rs Authors. Licensed under the Apache License, Version 2.0. The license
+// text is in THIRD_PARTY_NOTICES.txt at the repository root.
+// These parts were modified for stelaro, including: Pings are sent every 15 seconds, the loop ends
+// with an error when nothing is received for 30 seconds, receiving continues while a frame is being
+// sent, message filtering is merged into heard, and errors are returned as text.
+// The rest of this file is under the MIT License (LICENSE).
+
 //! Terminals inside Pods (Shell, Attach, Debug).
 //! Connecting (`open`) is separated from input and output after connecting (`run`).
 //! All of them can change the cluster (anything can be run inside, and Debug adds a container to
@@ -495,8 +507,9 @@ const RESIZE_CHANNEL: u8 = 4;
 /// In v5, signals the end of a channel.
 const CLOSE_CHANNEL: u8 = 255;
 
-/// The terminal communication loop. Ported from start_message_loop in kube-client 5.2.0
-/// (Apache-2.0) api/remote_command.rs:302-433, with the following two changes.
+/// The terminal communication loop. Adapted from start_message_loop in kube-client 5.2.0
+/// (Apache-2.0) api/remote_command.rs:302-433; see the notice at the top of this file. The main
+/// changes:
 /// - Sends a Ping every ping_interval (kube uses 60 seconds).
 /// - Ends with Err once alive_timeout has passed since the last frame received. Not limited to
 ///   Pong, anything received counts as a sign of life (so a delayed Pong during large output does

@@ -12,7 +12,9 @@ const fake = vi.hoisted(() => ({
 vi.mock("monaco-editor/editor/editor.worker.js?worker", () => ({
   default: class {},
 }))
-vi.mock("monaco-editor", () => ({
+vi.mock("monaco-editor/features/register.all.js", () => ({}))
+vi.mock("monaco-editor/languages/definitions/yaml/register.js", () => ({}))
+vi.mock("monaco-editor/editor/editor.api.js", () => ({
   editor: {
     createDiffEditor: (
       _host: HTMLElement,

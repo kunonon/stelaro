@@ -911,34 +911,34 @@ it("the ApplicationSet overview shows generator kinds, the template and a table 
   const set = {
     apiVersion: "argoproj.io/v1alpha1",
     kind: "ApplicationSet",
-    metadata: { name: "guestbook", namespace: "argocd" },
+    metadata: { name: "web", namespace: "argocd" },
     spec: {
       goTemplate: true,
       generators: [
         {
           list: {
             elements: [
-              { cluster: "engineering-dev", url: "https://1.2.3.4" },
-              { cluster: "engineering-prod", url: "https://2.4.6.8" },
+              { cluster: "dev", url: "https://dev.example.com" },
+              { cluster: "prod", url: "https://prod.example.com" },
             ],
           },
         },
         {
           clusters: { selector: { matchLabels: { env: "staging" } } },
           // A setting that narrows the created candidates. Not a generator kind.
-          selector: { matchLabels: { cluster: "engineering-dev" } },
+          selector: { matchLabels: { cluster: "dev" } },
         },
       ],
       template: {
-        metadata: { name: "{{.cluster}}-guestbook" },
+        metadata: { name: "{{.cluster}}-web" },
         spec: {
-          project: "my-project",
+          project: "platform",
           source: {
-            repoURL: "https://github.com/argoproj/argo-cd.git",
+            repoURL: "https://github.com/example/apps.git",
             targetRevision: "HEAD",
-            path: "applicationset/examples/list-generator/guestbook/{{.cluster}}",
+            path: "apps/{{.cluster}}",
           },
-          destination: { server: "{{.url}}", namespace: "guestbook" },
+          destination: { server: "{{.url}}", namespace: "web" },
         },
       },
     },
@@ -958,7 +958,7 @@ it("the ApplicationSet overview shows generator kinds, the template and a table 
           version: "v1alpha1",
           kind: "Application",
           namespace: "argocd",
-          name: "engineering-dev-guestbook",
+          name: "dev-web",
           status: "Synced",
           health: { status: "Healthy" },
         },
@@ -967,7 +967,7 @@ it("the ApplicationSet overview shows generator kinds, the template and a table 
           version: "v1alpha1",
           kind: "Application",
           namespace: "argocd",
-          name: "engineering-prod-guestbook",
+          name: "prod-web",
           status: "OutOfSync",
         },
       ],
@@ -980,10 +980,10 @@ it("the ApplicationSet overview shows generator kinds, the template and a table 
       title: "Argo CD",
       fields: [
         { label: "Generators", value: "list, clusters" },
-        { label: "Template project", value: "my-project" },
+        { label: "Template project", value: "platform" },
         {
           label: "Template destination",
-          value: "{{.url}} (namespace guestbook)",
+          value: "{{.url}} (namespace web)",
         },
       ],
     },
@@ -993,8 +993,8 @@ it("the ApplicationSet overview shows generator kinds, the template and a table 
       table: {
         columns: ["Name", "Namespace", "Status", "Health"],
         rows: [
-          ["engineering-dev-guestbook", "argocd", "Synced", "Healthy"],
-          ["engineering-prod-guestbook", "argocd", "OutOfSync", ""],
+          ["dev-web", "argocd", "Synced", "Healthy"],
+          ["prod-web", "argocd", "OutOfSync", ""],
         ],
       },
     },
