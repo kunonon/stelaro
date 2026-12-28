@@ -69,3 +69,4 @@ The workflows rely on settings that are not in the repository:
 - **Settings → Actions → General → Allow GitHub Actions to create and approve pull requests** must be on, or the release pull request cannot be created.
 - The labels `ci` and `maintenance` must exist, or `label-pr.yml` fails for those prefixes.
 - Branch rulesets should require `All CI jobs` on `develop` and `main`, and also `Version bump check (release PRs)` on `main`, where only merge commits are allowed. A tag ruleset should block moving or deleting `v*` tags. The checks are matched by job name, so renaming those jobs requires updating the rulesets.
+- **Settings → Advanced Security → Private vulnerability reporting** should be on, because the README sends security reports there.

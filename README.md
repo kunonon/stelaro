@@ -6,6 +6,11 @@
 
 A desktop app for managing Kubernetes clusters from your kubeconfig. Built with [Tauri 2](https://v2.tauri.app/) (Rust) and React.
 
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/cluster-map-dark.webp">
+  <img src="docs/images/cluster-map-light.webp" alt="The cluster map with postgres selected: arrows show that only the api and worker workloads can reach it, and one failing workload is marked in red">
+</picture>
+
 ## Features
 
 - **Read-only by default** — new cluster tabs open read-only. The Rust backend, not the UI, refuses operations that change a read-only cluster.
@@ -17,6 +22,29 @@ A desktop app for managing Kubernetes clusters from your kubeconfig. Built with 
 - **Operation Log** — every request the app sends to the Kubernetes API, as it happens.
 
 See the [documentation](#documentation) for what each part does.
+
+## Screenshots
+
+The list shows usage against requests and limits, and marks what needs attention.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/pod-list-dark.webp">
+  <img src="docs/images/pod-list-light.webp" alt="The pod list with CPU and memory usage bars and a failing pod highlighted">
+</picture>
+
+The detail pane says why a pod is not ready, with the last log lines of the run that failed.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/pod-diagnosis-dark.webp">
+  <img src="docs/images/pod-diagnosis-light.webp" alt="The detail pane of a failing pod with its exit code, last log lines and warning events">
+</picture>
+
+Logs are followed live, with a histogram of lines over time.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/logs-dark.webp">
+  <img src="docs/images/logs-light.webp" alt="The log view of a pod, streaming, with search and a histogram of lines over time">
+</picture>
 
 ## Install
 
@@ -62,6 +90,8 @@ The first `make up` takes about 10 minutes because it builds the Rust side. To r
 ## Contributing
 
 Issues and pull requests are welcome, in English. Branch from `develop`, make sure `make check` passes, and open the pull request against `develop` with a [Conventional Commits](https://www.conventionalcommits.org/) title (`feat: ...`, `fix: ...`): the prefix decides where the change appears in the release notes.
+
+Report security problems privately, from **Report a vulnerability** in the [Security tab](https://github.com/kunonon/stelaro/security), not in an issue.
 
 ## License
 
