@@ -78,8 +78,7 @@ async fn roll_back_with(
 
     let workload = match fetch(&client, resource).await? {
         Ok(workload) => workload,
-        Err((Some(code), error)) => return Ok(refused(code, error, false)),
-        Err((None, error)) => return Err(unread(&error)),
+        Err((_, error)) => return Err(unread(&error)),
     };
     if text(&workload, "/metadata/uid") != Some(target.uid()) {
         let error = "the workload was deleted and created again".to_owned();
@@ -228,8 +227,8 @@ mod tests {
 
     const SECRET: &str = "c2VjcmV0LW1hcmsK";
 
-    /// Returns the held objects for GET, and keeps the received body of a PATCH and returns the
-    /// refusal answer.
+    /// Returns the held objects for GET (a held Status with its own code), and keeps the received
+    /// body of a PATCH and returns the refusal answer.
     #[derive(Clone)]
     struct Server {
         objects: Arc<Vec<(String, Value)>>,
@@ -260,7 +259,10 @@ mod tests {
                 let found = server.objects.iter().find(|(at, _)| *at == path);
                 let (code, answer) = match found {
                     None => (404, failure(404)),
-                    Some((_, object)) if get => (200, object.clone()),
+                    Some((_, object)) if get => (
+                        object["code"].as_u64().map_or(200, |code| code as u16),
+                        object.clone(),
+                    ),
                     Some(_) if server.patched == 200 => (200, json!({ "kind": "Done" })),
                     Some(_) => (server.patched, failure(server.patched)),
                 };
@@ -423,6 +425,31 @@ mod tests {
             );
             assert!(body.to_string().contains(SECRET));
             assert!(!body.to_string().contains("<hidden>"));
+        }
+    }
+
+    #[tokio::test]
+    async fn a_failed_read_of_the_workload_is_reported_as_not_sent() {
+        let (now, before) = (template("web:2", json!({})), hashed("web:1"));
+        for code in [404, 408, 503] {
+            let server = server(
+                "deployments",
+                json!({ "kind": "Status", "code": code, "message": "no" }),
+                revision("deployments", "web-1", &before, None),
+                200,
+            );
+            let outcome = roll_back_with(
+                &server.connections(false),
+                "1",
+                &target("deployments"),
+                &rollback(&now, &before, false),
+            )
+            .await;
+            assert_eq!(
+                outcome.unwrap_err(),
+                "nothing was sent, because the current state could not be read: no"
+            );
+            assert_eq!(server.patches(), Vec::<Value>::new());
         }
     }
 
