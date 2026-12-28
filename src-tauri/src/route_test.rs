@@ -379,7 +379,7 @@ fn with_certificate<S>(
 #[cfg(all(test, unix))]
 mod tests {
     use super::*;
-    use crate::connect_failure::tests::{SERVER, closed_port, listen, reply, tls_server};
+    use crate::connect_failure::tests::{SERVER, listen, refusing_port, reply, tls_server};
     use crate::operations::OperationKind;
 
     fn request(scheme: Scheme, path: &str) -> RouteRequest {
@@ -429,7 +429,7 @@ mod tests {
             matches!(&outcome, RouteOutcome::Answered { resolved: Some(ip), .. } if ip == "127.0.0.1"),
             "{outcome:?}"
         );
-        let (closed, _held) = closed_port();
+        let (closed, _held) = refusing_port();
         for (address, port) in [("127.0.0.1", closed), ("no-such-host.invalid", 80)] {
             let outcome = through_entry(&request(Scheme::Http, "/"), address, port).await;
             assert_eq!(outcome, RouteOutcome::Unreachable);

@@ -171,6 +171,9 @@ mod tests {
 
     #[tokio::test]
     async fn repeats_until_reached_with_a_single_record_that_is_not_a_failure() {
+        // The test listens on this socket later. On macOS, connections to it are dropped until
+        // then, so the single check ends by the connect timeout and the wait can succeed on its
+        // first attempt. The repetition is tested on Linux.
         let (port, held) = closed_port();
         let server = json!({ "server": format!("http://127.0.0.1:{port}") });
         let (source, proof) = picked(server, json!({}));

@@ -494,8 +494,8 @@ pub(crate) mod tests {
     }
 
     /// A port with no listener. While the returned socket is held, listeners of parallel tests
-    /// cannot take the same number. The number is taken but not listened on, so connecting is
-    /// refused.
+    /// cannot take the same number. Linux refuses connections to it. macOS drops them, so
+    /// connecting waits for the timeout. Use refusing_port to test a refusal.
     pub(crate) fn closed_port() -> (u16, tokio::net::TcpSocket) {
         let held = tokio::net::TcpSocket::new_v4().unwrap();
         held.bind(([127, 0, 0, 1], 0).into()).unwrap();
@@ -504,7 +504,7 @@ pub(crate) mod tests {
 
     /// A port that refuses connections. macOS drops connections to a bound socket that does not
     /// listen instead of refusing them, so there it is a privileged port that nothing listens on.
-    fn refusing_port() -> (u16, Option<tokio::net::TcpSocket>) {
+    pub(crate) fn refusing_port() -> (u16, Option<tokio::net::TcpSocket>) {
         if cfg!(target_os = "macos") {
             return (1, None);
         }
@@ -563,6 +563,17 @@ pub(crate) mod tests {
         );
         let unknown = failed(json!({ "server": "https://no-such-host.invalid" }), token());
         assert_eq!(at(&unknown.await), (Some(Stage::Dns), None, true));
+    }
+
+    /// Pins the state that the Local Network advice in the UI depends on. It does not prove that
+    /// macOS returns this number when it blocks a connection.
+    #[test]
+    fn an_os_error_without_a_known_kind_is_the_tcp_stage_with_no_cause() {
+        // EHOSTUNREACH
+        let code = if cfg!(target_os = "macos") { 65 } else { 113 };
+        let place = place_of(&std::io::Error::from_raw_os_error(code));
+        assert_eq!((&place.stage, &place.cause), (&Stage::Tcp, &None));
+        assert!(place.can_wait());
     }
 
     #[tokio::test]

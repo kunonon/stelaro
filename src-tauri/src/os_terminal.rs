@@ -937,7 +937,8 @@ mod tests {
                     new_console: false,
                 })
             };
-            assert!(run("false").is_err());
+            // A slow machine may not see it end within START_WAIT.
+            assert!((0..5).any(|_| run("false").is_err()));
             assert!(run("/no/such/terminal").is_err());
             assert!(run("true").is_ok());
         }

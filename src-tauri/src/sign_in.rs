@@ -922,7 +922,7 @@ exit 3
             );
         }
         assert!(within(client.apiserver_version()).await.is_err());
-        assert_eq!(plugin.runs(), 2);
+        until("the second run", || plugin.runs() == 2).await;
 
         plugin.answer("two");
         plugin.release();
@@ -968,7 +968,7 @@ exit 3
                     .is_err()
             );
         }
-        assert_eq!(plugin.runs(), 2);
+        until("the second run", || plugin.runs() == 2).await;
         plugin.answer("two");
         plugin.release();
         within(client.apiserver_version()).await.unwrap();

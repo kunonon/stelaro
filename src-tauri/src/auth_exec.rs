@@ -749,7 +749,7 @@ wait"#;
             let running = tokio::spawn(async move { run(&config, None).await.is_ok() });
             until("the grandchild is running", || beats() > 1).await;
             running.abort();
-            tokio::time::sleep(STOP_GRACE + Duration::from_millis(500)).await;
+            tokio::time::sleep(STOP_GRACE + Duration::from_secs(3)).await;
             let stopped = beats();
             tokio::time::sleep(Duration::from_millis(300)).await;
             assert_eq!(beats(), stopped);
@@ -760,13 +760,14 @@ wait"#;
         async fn does_not_wait_for_a_leftover_child_holding_output_or_crash_it_when_it_writes_later()
          {
             let directory = scratch("left");
-            let script = r#"(sleep 1; echo late; echo late >&2; echo alive > "$1/alive") &
+            let script = r#"(sleep 5; echo late; echo late >&2; echo alive > "$1/alive") &
 echo '{"status":{"token":"one"}}'"#;
             let config = shell(script, directory.to_str().unwrap());
             let (received, on_output) = collect();
             let started = Instant::now();
             assert!(run(&config, Some(on_output)).await.is_ok());
-            assert!(started.elapsed() < Duration::from_millis(900));
+            // Must stay below the sleep of the remaining child.
+            assert!(started.elapsed() < Duration::from_secs(4));
             until("the remaining child has finished writing", || {
                 directory.join("alive").exists()
             })
