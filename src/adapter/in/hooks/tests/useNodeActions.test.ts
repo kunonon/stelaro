@@ -170,6 +170,65 @@ it("can remove the taint if it remains, even after returning to Ready", async ()
   })
 })
 
+it.each([
+  [undefined, true, "Uncordon"],
+  [true, undefined, "Cordon"],
+])(
+  "withdraws the Cordon or Uncordon question when someone else changes the node while asking (unschedulable %s to %s)",
+  async (before, after, label) => {
+    const node = (unschedulable?: boolean, labels = {}) => {
+      const made = nodeOf("n1", { unschedulable })
+      return { ...made, metadata: { ...made.metadata, labels } }
+    }
+    const shown = showNode(node(before))
+    await shown.press("cordon")
+    const asked = shown.find("cordon").question?.question
+    expect(asked).toBeDefined()
+    // A re-read that does not change the direction keeps asking.
+    shown.update({ object: node(before, { zone: "a" }) })
+    expect(shown.find("cordon").question?.question).toBe(asked)
+    shown.update({ object: node(after) })
+    expect(shown.find("cordon").question).toBeNull()
+    expect(shown.find("cordon").label).toBe(label)
+    shown.update({ object: node(before) })
+    expect(shown.find("cordon").question).toBeNull()
+  },
+)
+
+it("withdraws the out-of-service question when the taint is added or removed by someone else while asking", async () => {
+  const node = (taints: object[], labels = {}) => {
+    const made = nodeOf("n1", { taints }, "Unknown")
+    return { ...made, metadata: { ...made.metadata, labels } }
+  }
+  const adding = showNode(node([]))
+  await adding.press("out-of-service")
+  act(() => adding.find("out-of-service").question?.input?.onChange("n1"))
+  // A re-read that does not change the direction keeps the question and the typed name.
+  adding.update({ object: node([], { zone: "a" }) })
+  expect(adding.find("out-of-service").question?.input?.value).toBe("n1")
+  adding.world.nodes = [node([OUT_OF_SERVICE])]
+  adding.update({ object: node([OUT_OF_SERVICE]) })
+  expect(adding.find("out-of-service").question).toBeNull()
+  cleanup()
+
+  const removing = showNode(node([OUT_OF_SERVICE]))
+  await removing.press("out-of-service")
+  removing.update({ object: node([OUT_OF_SERVICE], { zone: "a" }) })
+  expect(removing.find("out-of-service").question?.confirm).toBe("Remove taint")
+  removing.update({ object: node([]) })
+  expect(removing.find("out-of-service").question).toBeNull()
+})
+
+it("does not bring the out-of-service question back when the node is Ready for a while and then not Ready again", async () => {
+  const shown = showNode(nodeOf("n1", {}, "Unknown"))
+  await shown.press("out-of-service")
+  act(() => shown.find("out-of-service").question?.input?.onChange("n1"))
+  shown.update({ object: nodeOf("n1") })
+  expect(shown.ids()).not.toContain("out-of-service")
+  shown.update({ object: nodeOf("n1", {}, "Unknown") })
+  expect(shown.find("out-of-service").question).toBeNull()
+})
+
 const WEB = { kind: POD_KIND, namespace: "shop", name: "a" }
 const showPod = (
   pod: ReturnType<typeof podOf>,

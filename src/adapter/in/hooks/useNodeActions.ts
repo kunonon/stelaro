@@ -38,8 +38,13 @@ export function useNodeActions(context: DetailActionContext): DetailAction[] {
   const uid = uidOf(object)
   const own = useObjectChange(context)
   const { change } = own
-  // The operation being asked about, and the Node name typed to confirm.
-  const [asking, setAsking] = useState<{ id: Id; typed: string } | null>(null)
+  // The operation being asked about, whether the Node was already cordoned (or had the taint) as of
+  // asking, and the Node name typed to confirm.
+  const [asking, setAsking] = useState<{
+    id: Id
+    was: boolean
+    typed: string
+  } | null>(null)
   const [last, setLast] = useState<Id>("cordon")
   const blocked = editing || readOnly
   // biome-ignore lint/correctness/useExhaustiveDependencies: stops asking when editing starts, changes become impossible or it becomes a different object
@@ -50,6 +55,16 @@ export function useNodeActions(context: DetailActionContext): DetailAction[] {
   const cordoned = isCordoned(object)
   const marked = isOutOfService(object)
   const { ready } = nodePlaceOf(object)
+  const stateOf = (id: Id) => (id === "cordon" ? cordoned : marked)
+  const showsTaint = marked || (uid !== "" && ready !== "Ready")
+  // Someone else changed the node while asking, or the taint can no longer be added. Do not
+  // silently flip the direction of the question.
+  if (
+    asking !== null &&
+    (asking.was !== stateOf(asking.id) ||
+      (asking.id === "out-of-service" && !showsTaint))
+  )
+    setAsking(null)
   const disabled = editing
     ? "Save or revert your edits first"
     : change.sending || busy
@@ -182,7 +197,7 @@ export function useNodeActions(context: DetailActionContext): DetailAction[] {
             kind: "text",
             label: "Type the node name",
             value: typed,
-            onChange: (typed) => setAsking({ id: "out-of-service", typed }),
+            onChange: (typed) => setAsking(asking && { ...asking, typed }),
           },
           blocked:
             typed === name ? null : `Type ${name} to confirm it is shut down.`,
@@ -209,7 +224,7 @@ export function useNodeActions(context: DetailActionContext): DetailAction[] {
       change.sending && last === id
         ? "The change is still being sent, and its result will not be shown here if you leave."
         : null,
-    select: () => setAsking({ id, typed: "" }),
+    select: () => setAsking({ id, was: stateOf(id), typed: "" }),
     question: asking?.id === id && uid ? ask : null,
     result:
       change.line && !asking && shown === id
@@ -244,7 +259,7 @@ export function useNodeActions(context: DetailActionContext): DetailAction[] {
       disabled: null,
       select: () => openWork("drain"),
     },
-    ...(marked || (uid && ready !== "Ready")
+    ...(showsTaint
       ? [
           action(
             "out-of-service",
