@@ -82,7 +82,7 @@ tokio-rustls = { version = "0.26", default-features = false }
 flate2 = "1"
 # To parse the manifest (a YAML string) of a Helm release and redact secrets before passing it to
 # the UI. It is the version kube uses to read kubeconfig, so it adds no new crate.
-serde-saphyr = { version = "2", default-features = false, features = ["deserialize"] }
+serde-saphyr = { version = "3", default-features = false, features = ["deserialize"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 # On macOS, to keep the verification key in the Keychain rather than in the same directory as
