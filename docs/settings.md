@@ -223,3 +223,42 @@ Register work that outlives the connection (watches, waiting tasks, temporary Po
 - Release notes are shown as the text is written. The app does not download or install updates.
 
 About also lists the versions of the app, the OS and the WebView, and they can be copied together. Only the lines shown in the UI are copied, and they include no cluster names, URLs, paths or user names.
+
+## Where data is stored on macOS
+
+The app writes to these places in your home folder:
+
+| Place                                                     | Contents                                                                                                                                              |
+| --------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `~/Library/Application Support/io.github.kunonon.stelaro` | `settings.json` (see [Settings file](#settings-file)) and, if a settings file could not be read, a copy of it named `settings.json.unreadable-<time>` |
+| `~/Library/Logs/io.github.kunonon.stelaro`                | `panic.log`, written only when the app crashes. It can contain names of resources                                                                     |
+| `~/Library/Caches/io.github.kunonon.stelaro`              | `transfers` (files being uploaded) and `terminals` (files for "Open in Terminal"), which are working files, and the cache of the web view             |
+| `~/Library/WebKit/io.github.kunonon.stelaro`              | Data of the web view that draws the UI, created by macOS                                                                                              |
+| `~/Library/Preferences/io.github.kunonon.stelaro.plist`   | Preferences, created by macOS                                                                                                                         |
+| Login keychain, item `io.github.kunonon.stelaro`          | The key that checks saved connections before connecting automatically (account `restore-key`)                                                         |
+
+The app reads your kubeconfig files but does not change them. Files that you save or download go to the folder you choose.
+
+## Uninstalling on macOS
+
+1. In each cluster, delete the temporary pods that are still there. The app normally deletes them, but they stay if it crashed, the connection was lost, or you chose to keep them. This command lists them:
+
+   ```sh
+   kubectl get pods --all-namespaces -l stelaro.kunonon.github.io/temporary
+   ```
+
+2. Quit stelaro and move it from **Applications** to the Trash.
+3. To remove its data as well, run the following. This deletes your settings, saved searches and open tabs, and cannot be undone.
+
+   ```sh
+   rm -rf ~/Library/"Application Support"/io.github.kunonon.stelaro \
+     ~/Library/Logs/io.github.kunonon.stelaro \
+     ~/Library/Caches/io.github.kunonon.stelaro \
+     ~/Library/WebKit/io.github.kunonon.stelaro
+   defaults delete io.github.kunonon.stelaro
+   security delete-generic-password -s io.github.kunonon.stelaro -a restore-key
+   ```
+
+   `defaults` and `security` print an error if there is nothing to delete.
+
+Your kubeconfig files and other changes you made in clusters stay as they are.
