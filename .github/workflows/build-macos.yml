@@ -1,0 +1,69 @@
+name: Build macOS app
+
+# Called by release-check.yml (to try the bundle before merging a release PR) and by
+# release.yml (to build what gets published). It holds no write permission.
+on:
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Universal dmg
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      # Adds to the toolchain pinned in rust-toolchain.toml.
+      - name: Install both macOS targets
+        run: |
+          rustup show active-toolchain || rustup toolchain install
+          rustup target add aarch64-apple-darwin x86_64-apple-darwin
+
+      - name: Build
+        run: pnpm tauri build --target universal-apple-darwin --bundles app,dmg -- --locked
+
+      - name: Verify the bundle
+        run: |
+          app="src-tauri/target/universal-apple-darwin/release/bundle/macos/stelaro.app"
+          codesign --verify --deep --strict --verbose=2 "$app"
+          test "$(lipo -archs "$app/Contents/MacOS/stelaro" | xargs)" = "x86_64 arm64"
+          plutil -extract NSLocalNetworkUsageDescription raw "$app/Contents/Info.plist" >/dev/null
+          resources="$app/Contents/Resources"
+          test -s "$resources/LICENSE"
+          test -s "$resources/COPYRIGHT-rust-library.html"
+          for marker in "The kube-rs Authors" "Dmitry Vyukov" "W3C" "Intel Corporation" \
+            "UNICODE LICENSE V3" "Covered Software" "SIL OPEN FONT LICENSE" "Material-UI SAS" \
+            "Tailwind Labs" "Joyent"; do
+            grep -qiF -- "$marker" "$resources/THIRD_PARTY_LICENSES.txt" \
+              || { echo "missing third-party notice: $marker"; exit 1; }
+          done
+          # The CSS, HTML, JSON and TypeScript workers of Monaco carry MDN text under CC BY-SA.
+          if ls dist/assets | grep -qE '^(css|html|json|ts)\.worker'; then
+            echo "an unused Monaco language worker is in the bundle"; exit 1
+          fi
+
+      - name: Upload the dmg
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: macos-dmg
+          path: src-tauri/target/universal-apple-darwin/release/bundle/dmg/*.dmg
+          if-no-files-found: error
+          retention-days: 7

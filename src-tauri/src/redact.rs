@@ -1,0 +1,774 @@
+//! Masks secret-looking values in text and resources passed to other tools.
+//! Only values recognisable by name or shape can be found. The screen shown before passing them
+//! always states that others may remain.
+//! The rules for text are the same as src/domain/redact.ts in the UI and are verified with the same
+//! examples (src/domain/tests/redact-cases.json).
+//! Because the recipient is a local tool, lowercase "clientSecret: value", private keys that start
+//! midway and Secret bodies written in text are masked too.
+
+use std::borrow::Cow;
+use std::sync::LazyLock;
+
+use regex::{Captures, Regex};
+use serde_json::Value;
+
+use crate::examples::{is_environment_key, is_secret_name};
+use crate::helm::{HIDDEN, hide_all, hide_secrets};
+use crate::mcp_tools::Shared;
+
+fn compiled(pattern: &str) -> Regex {
+    Regex::new(pattern).expect("the pattern is a constant, so it always parses")
+}
+
+const KEY_BEGIN: &str = r"-----BEGIN [A-Z ]*PRIVATE KEY-----";
+const KEY_END: &str = r"-----END [A-Z ]*PRIVATE KEY-----";
+
+static KEY_BEGINS: LazyLock<Regex> = LazyLock::new(|| compiled(KEY_BEGIN));
+static KEY_ENDS: LazyLock<Regex> = LazyLock::new(|| compiled(KEY_END));
+
+/// Things recognisable by shape. The first group is the text kept before, the second the text kept
+/// after. The order and rules are the same as SHAPES in redact.ts.
+static SHAPES: LazyLock<Vec<Regex>> = LazyLock::new(|| {
+    [
+        &format!(r"({KEY_BEGIN})(?s:.*?)({KEY_END}|\z)"),
+        r"(?i)((?-u:\b)Bearer\s+)[0-9A-Za-z_.~+/=-]{8,}()",
+        r#"(?i)((?-u:\b)Authorization\\*["']?\s*[:=]\s*\\*["']?Basic\s+)[0-9A-Za-z_+/=-]+()"#,
+        // JWT. Some have no signature.
+        r"((?-u:\b))eyJ[0-9A-Za-z_-]{5,}\.[0-9A-Za-z_-]{5,}(?:\.[0-9A-Za-z_-]*)?()",
+        r#"(?i)((?-u:\b)Authorization\\*["']?\s*[:=]\s*\\*["']?(?:Token|ApiKey|Negotiate)\s+)[^\s"'\\,]+()"#,
+        r#"(?i)((?-u:\b)Authorization\\*["']?\s*[:=]\s*\\*["']?(?:Digest|AWS4-HMAC-SHA256)\s+)[^\r\n]+()"#,
+        r#"(?i)((?-u:\b)(?:set-)?cookie\\*["']?\s*:\s*\\*["']?)[^\s"'\\=;,]+=[^\r\n"'\\]*()"#,
+        r#"(?i)((?-u:\b)X-[a-z0-9-]{0,60}(?:token|key|secret|auth|signature)\s*:\s*)[^\s"'\\,;]+()"#,
+        r"((?-u:\b))(?:gh[opsur]_[A-Za-z0-9]{16,}|github_pat_[0-9A-Za-z_]{20,}|glpat-[0-9A-Za-z_-]{16,}|xox[abeoprs]-[A-Za-z0-9-]{10,}|sk-(?:ant|proj|svcacct|admin)-[0-9A-Za-z_-]{16,}|[rs]k_live_[A-Za-z0-9]{16,}|sk-[A-Za-z0-9]{32,}|AIza[0-9A-Za-z_-]{35}|npm_[A-Za-z0-9]{30,}|hf_[A-Za-z0-9]{30,}|dckr_pat_[0-9A-Za-z_-]{20,})()",
+        r"(?i)((?-u:\b)(?:hooks\.slack\.com/(?:services|workflows|triggers)|discord(?:app)?\.com/api/webhooks)/)[0-9A-Za-z_/+-]+()",
+        // user:password@ inside a URL. Also covers passwords containing @.
+        r#"(?i)([a-z][a-z0-9+.-]*://[^\s/:@]*:)[^\s/@]+(?:@[^\s/@"',]+)*(@)"#,
+    ]
+    .map(compiled)
+    .into()
+});
+
+/// URLs with a password containing /. An @ in the path after the port number (http://web:80/a@b) is
+/// not a password.
+static SLASHED: LazyLock<Regex> =
+    LazyLock::new(|| compiled(r#"(?i)([a-z][a-z0-9+.-]*://[^\s/:@]*:)([^\s@"']+)(@)"#));
+static PORT: LazyLock<Regex> = LazyLock::new(|| compiled(r"^[0-9]{1,5}[/?#]"));
+/// A URL with only a token written instead of a name. Short alphabetic user names (ssh://git@…) and
+/// image digests are kept.
+static USER_ONLY: LazyLock<Regex> =
+    LazyLock::new(|| compiled(r#"(?i)([a-z][a-z0-9+.-]*://)([^\s/:@?#"']+)(@(?:sha[0-9]+:)?)"#));
+static PLAIN_USER: LazyLock<Regex> = LazyLock::new(|| compiled(r"(?i)^[a-z][a-z._-]{0,15}$"));
+
+/// A line that shows it is a Secret body. In YAML, the kind line ends with just that. A \ before
+/// the quote is JSON embedded in a string.
+static SECRET_YAML: LazyLock<Regex> = LazyLock::new(|| {
+    compiled(
+        r#"(?m)(?:^|\\n)(?:[0-9]{4}-\S+[ \t])?[ \t-]*["']?kind["']?:[ \t]+["']?Secret(?:List)?["']?[ \t]*(?:#[^\n]*)?(?:\\[rn]|\r?$)"#,
+    )
+});
+static SECRET_JSON: LazyLock<Regex> = LazyLock::new(|| {
+    compiled(
+        r#"(?:\\*["']kind\\*["']\s*:\s*\\*["']Secret(?:List)?\\*["']|[{,]\s*kind:\s*Secret(?:List)?\s*[,}])"#,
+    )
+});
+
+/// Fields that hold Secret values. Without them it only points to a Secret, so it is not masked.
+static SECRET_DATA: LazyLock<Regex> =
+    LazyLock::new(|| compiled(r#"(?m)(?:^|\\n|[\s{,"'-])(?:data|stringData)\\*["']?:"#));
+
+/// Masks Secret bodies written in text. In YAML and in JSON split over many lines, values can come
+/// before or after the kind line, so the whole text is masked. For single-line JSON, only that line
+/// is masked.
+fn without_secret_manifest(text: &str) -> Cow<'_, str> {
+    if !SECRET_DATA.is_match(text) {
+        return text.into();
+    }
+    if SECRET_YAML.is_match(text) {
+        return HIDDEN.into();
+    }
+    if !SECRET_JSON.is_match(text) {
+        return text.into();
+    }
+    // A line break between kind and Secret is not found line by line.
+    if SECRET_JSON
+        .find_iter(text)
+        .any(|found| found.as_str().contains('\n'))
+    {
+        return HIDDEN.into();
+    }
+    let mut lines = Vec::new();
+    for line in text.split('\n') {
+        let names = SECRET_JSON.is_match(line);
+        if names && !holds_whole_secret(line) {
+            return HIDDEN.into();
+        }
+        let holds = names && SECRET_DATA.is_match(line);
+        lines.push(if holds { HIDDEN } else { line });
+    }
+    lines.join("\n").into()
+}
+
+/// Whether every "kind: Secret" in the line is inside braces that open and close on that line. If
+/// not, the values continue on other lines.
+fn holds_whole_secret(line: &str) -> bool {
+    let mut kinds = SECRET_JSON
+        .find_iter(line)
+        .map(|found| found.start() + found.as_str().find("kind").unwrap_or_default())
+        .peekable();
+    let mut depth = 0_usize;
+    for (at, byte) in line.bytes().enumerate() {
+        match byte {
+            b'{' => depth += 1,
+            b'}' if depth == 0 => return false,
+            b'}' => depth -= 1,
+            _ => {}
+        }
+        if kinds.next_if_eq(&at).is_some() && depth == 0 {
+            return false;
+        }
+    }
+    depth == 0
+}
+
+/// Things recognisable by name. Matches up to just before the value, and masks the following value
+/// only when the name looks secret.
+static NAMES: LazyLock<[Regex; 6]> = LazyLock::new(|| {
+    [
+        // --password VALUE
+        r"--([A-Za-z][0-9A-Za-z_-]*)\s+",
+        // PASSWORD=VALUE
+        r"([0-9A-Za-z_][0-9A-Za-z_.-]*)=",
+        // "password": "VALUE" in JSON
+        r#"["']([A-Za-z_][0-9A-Za-z_.-]*)\\*["']\s*:\s*"#,
+        // PASSWORD: VALUE
+        r"(?-u:\b)([A-Za-z_][0-9A-Za-z_.-]*):[ \t]*",
+        // The = with spaces around it. These come last, because their value can take in the name of
+        // another secret and leave its value visible (credentials = Credentials(token="VALUE")).
+        // "password" = "VALUE" in TOML and HCL
+        r#"["']([A-Za-z_][0-9A-Za-z_.-]*)\\*["'][ \t]*=[ \t]+"#,
+        // PASSWORD = VALUE. sets() decides whether the = sets the name.
+        r"([0-9A-Za-z_][0-9A-Za-z_.-]*)([ \t]+=[ \t]*|=[ \t]+)",
+    ]
+    .map(compiled)
+});
+
+/// The next pair after an empty value (token= user=bob). It needs something after its =, because a
+/// base64 value can end in one =.
+static PAIR: LazyLock<Regex> =
+    LazyLock::new(|| compiled(r#"^[0-9A-Za-z_.-]+=\\*["']?[^=\s"'&,;}\]\\]"#));
+
+/// Whether an = with spaces around it sets the name before it. equals is the = with the spaces, and
+/// rest is the text after them.
+fn sets(equals: &str, rest: &str) -> bool {
+    if equals.starts_with('=') {
+        // The price is that a value that looks like a pair stays visible (password= abc=def).
+        return !PAIR.is_match(rest);
+    }
+    // Comparisons and arrows (token == x, token => x).
+    !(equals.ends_with('=') && rest.starts_with(['=', '>', '~']))
+}
+
+/// The length of the value read to decide whether to mask "name: value".
+const JUDGED: usize = 200;
+
+/// Masks secret-looking values in a string.
+pub(crate) fn redact_text(text: &str) -> String {
+    let mut shown = without_cut_key(&without_secret_manifest(text));
+    for shape in SHAPES.iter() {
+        shown = shape
+            .replace_all(&shown, |found: &Captures| {
+                format!("{}{HIDDEN}{}", &found[1], &found[2])
+            })
+            .into_owned();
+    }
+    shown = SLASHED
+        .replace_all(&shown, |found: &Captures| match PORT.is_match(&found[2]) {
+            true => found[0].to_owned(),
+            false => format!("{}{HIDDEN}{}", &found[1], &found[3]),
+        })
+        .into_owned();
+    shown = USER_ONLY
+        .replace_all(&shown, |found: &Captures| {
+            match PLAIN_USER.is_match(&found[2]) || found[3].len() > 1 {
+                true => found[0].to_owned(),
+                false => format!("{}{HIDDEN}{}", &found[1], &found[3]),
+            }
+        })
+        .into_owned();
+    for (index, names) in NAMES.iter().enumerate() {
+        let mut done = String::with_capacity(shown.len());
+        let (mut kept, mut from) = (0, 0);
+        while let Some(found) = names.captures_at(&shown, from) {
+            let (Some(whole), Some(name)) = (found.get(0), found.get(1)) else {
+                break;
+            };
+            from = whole.end();
+            let named = is_secret_name(name.as_str());
+            let rest = &shown[from..];
+            // The end of the value is searched only for names that are masked. Searching always
+            // would make time quadratic in the length for one long word such as a=a=a=….
+            if !named
+                // --password = VALUE is left to the last pattern.
+                || (index == 0 && ["-", "= ", "=\t"].iter().any(|start| rest.starts_with(start)))
+                || (index == 5 && !sets(&found[2], rest))
+            {
+                continue;
+            }
+            if index == 3 {
+                // Decide from just the start of the value. Reading a value that is not masked to
+                // its end would make time quadratic in the length for token:token:….
+                let head = &shown[from..shown.floor_char_boundary(from + JUDGED)];
+                if !assigns(name.as_str(), &head[..value_end(head, 0)]) {
+                    continue;
+                }
+            }
+            let end = value_end(&shown, from);
+            if end == from {
+                continue;
+            }
+            done.push_str(&shown[kept..from]);
+            done.push_str(HIDDEN);
+            (kept, from) = (end, end);
+        }
+        done.push_str(&shown[kept..]);
+        shown = done;
+    }
+    shown
+}
+
+/// Whether "name: value" is a configuration line rather than a reason sentence (failed to get
+/// token: unauthorized).
+/// A plain single-word name cannot be told apart from a sentence, so it counts as configuration
+/// only for passwords or when the value is a word mixing letters and digits.
+fn assigns(name: &str, value: &str) -> bool {
+    let word = name.len() > 1
+        && name[1..]
+            .chars()
+            .all(|character| character.is_ascii_lowercase());
+    let plain = name.to_ascii_lowercase();
+    let has = |kind: fn(char) -> bool| value.contains(kind);
+    !word
+        || ["password", "passwd", "passphrase", "pwd"]
+            .iter()
+            .any(|secret| plain.contains(secret))
+        || (value.len() >= 6
+            && !value.contains('/')
+            && has(|character| character.is_ascii_digit())
+            && has(|character| character.is_ascii_alphabetic()))
+        // A word containing / is treated as a resource name (shop/web-2). If it is long and also
+        // mixes upper case, it is treated as a base64 key.
+        || (value.len() >= 20
+            && has(|character| character.is_ascii_digit())
+            && has(|character| character.is_ascii_lowercase())
+            && has(|character| character.is_ascii_uppercase()))
+}
+
+/// When reading started in the middle of a private key (for example when only the end of a log was
+/// read), masks up to the end of the key.
+fn without_cut_key(text: &str) -> String {
+    match KEY_ENDS.find(text) {
+        Some(end)
+            if KEY_BEGINS
+                .find(text)
+                .is_none_or(|begin| begin.start() > end.start()) =>
+        {
+            format!("{HIDDEN}{}", &text[end.start()..])
+        }
+        _ => text.to_owned(),
+    }
+}
+
+/// The end of the value starting at start. start if there is no value.
+/// A quoted value goes until the quote closes (to the end of the line if unclosed). A value quoted
+/// with \" goes to the quote with the same number of \.
+fn value_end(text: &str, start: usize) -> usize {
+    let bytes = text.as_bytes();
+    let slashes = |at: usize| {
+        bytes[at..]
+            .iter()
+            .take_while(|&&byte| byte == b'\\')
+            .count()
+    };
+    let depth = slashes(start);
+    let mut at = start + depth;
+    match bytes.get(at) {
+        Some(b'"') => {
+            at += 1;
+            while at < bytes.len() && bytes[at] != b'\n' {
+                let escapes = slashes(at);
+                let next = at + escapes;
+                if bytes.get(next) == Some(&b'"') {
+                    // If the quoting is a bare ", it closes when the number of \ is even.
+                    let closes = match depth {
+                        0 => escapes % 2 == 0,
+                        depth => escapes == depth,
+                    };
+                    at = next + 1;
+                    if closes {
+                        return at;
+                    }
+                } else {
+                    at = next.max(at + 1);
+                }
+            }
+            at.min(bytes.len())
+        }
+        Some(b'\'') if depth == 0 => {
+            at += 1;
+            while at < bytes.len() && bytes[at] != b'\n' {
+                at += 1;
+                if bytes[at - 1] == b'\'' {
+                    break;
+                }
+            }
+            at
+        }
+        _ => {
+            let mut end = start;
+            for (offset, character) in text[start..].char_indices() {
+                let next = bytes.get(start + offset + 1);
+                let ends = character.is_whitespace()
+                    || matches!(character, '&' | '"' | '\'' | ',' | ';' | '}' | ']')
+                    || (character == '\\' && matches!(next, None | Some(b'"' | b'\'')));
+                if ends {
+                    break;
+                }
+                end = start + offset + character.len_utf8();
+            }
+            end
+        }
+    }
+}
+
+/// Masks secret-looking values in a resource. secret says whether the requested kind is Secret (all
+/// values and annotations are masked regardless of the kind in the body).
+pub(crate) fn redact_object(object: &mut Value, secret: bool, shared: Shared) {
+    cover(object, secret.then_some("Secret"), shared);
+    hide_secrets(object);
+    redact_strings(object);
+}
+
+/// Masks values that are not allowed, whatever their names. Some kinds hold other resources inside
+/// (ManifestWork, List and so on), so the same rules apply at every depth. assumed is the kind of
+/// list elements that do not write a kind.
+fn cover(value: &mut Value, assumed: Option<&str>, shared: Shared) {
+    let fields = match value {
+        Value::Object(fields) => fields,
+        Value::Array(items) => {
+            return items.iter_mut().for_each(|item| cover(item, None, shared));
+        }
+        _ => return,
+    };
+    let text = |key: &str| fields.get(key).and_then(Value::as_str);
+    let kind = assumed.or(text("kind")).unwrap_or_default().to_owned();
+    // Some templates hold only the contents without writing a kind.
+    let secret = kind == "Secret"
+        || fields.contains_key("stringData")
+        || text("type").is_some_and(|kind| kind == "Opaque" || kind.starts_with("kubernetes.io/"));
+    // What is under field names is type descriptions rather than values, so they are not mistaken
+    // for environment variables and the like.
+    let shared = match kind == "CustomResourceDefinition" {
+        true => Shared {
+            logs: true,
+            values: true,
+        },
+        false => shared,
+    };
+    if let Some(metadata) = fields.get_mut("metadata").and_then(Value::as_object_mut) {
+        metadata.remove("managedFields");
+        let annotations = metadata
+            .get_mut("annotations")
+            .and_then(Value::as_object_mut);
+        for (key, value) in annotations.into_iter().flatten() {
+            // Some annotations copy the whole applied body in an unreadable form
+            // (objectset.rio.cattle.io/applied and others).
+            if secret || key.contains("applied") || key.ends_with("/original") {
+                hide_all(value);
+            }
+        }
+    }
+    let mut hidden = Vec::new();
+    if secret {
+        hidden.extend(["data", "stringData"]);
+    } else if kind == "ConfigMap" {
+        // The contents of binaryData cannot be checked. Helm release records put values in
+        // compressed form.
+        hidden.push("binaryData");
+        let owner = fields
+            .get("metadata")
+            .and_then(|metadata| metadata.pointer("/labels/owner"));
+        if !shared.values || owner.and_then(Value::as_str) == Some("helm") {
+            hidden.push("data");
+        }
+    }
+    for (key, value) in fields.iter_mut() {
+        if hidden.contains(&key.as_str()) {
+            hide_all(value);
+        } else if key == "items" && kind.ends_with("List") {
+            let item = kind.strip_suffix("List").filter(|item| !item.is_empty());
+            for value in value.as_array_mut().into_iter().flatten() {
+                cover(value, item, shared);
+            }
+        } else if !shared.values && is_environment_key(key) && !value.is_string() {
+            hide_variables(value);
+        } else {
+            match (key.as_str(), value.as_object_mut()) {
+                // Templates of Secrets to be created (ExternalSecret and others). Pod templates
+                // have no data.
+                ("template", Some(template)) => {
+                    if let Some(data) = template.get_mut("data") {
+                        hide_all(data);
+                    }
+                }
+                // When a container fails and exits, the end of the log can be included
+                // (FallbackToLogsOnError).
+                ("terminated", Some(terminated)) if !shared.logs => {
+                    if let Some(message) = terminated.get_mut("message") {
+                        hide_all(message);
+                    }
+                }
+                _ => {}
+            }
+            cover(value, None, shared);
+        }
+    }
+}
+
+/// Masks the values of an environment variable list. Names and references (valueFrom) are kept.
+/// "name=value" strings are masked entirely.
+fn hide_variables(variables: &mut Value) {
+    match variables {
+        Value::Array(entries) => entries.iter_mut().for_each(hide_variable),
+        // Those written as name and value pairs (Helm values and so on).
+        Value::Object(entries) => entries.values_mut().for_each(hide_variable),
+        value => hide_all(value),
+    }
+}
+
+fn hide_variable(entry: &mut Value) {
+    match entry {
+        Value::Object(fields) => {
+            for (key, value) in fields {
+                if !matches!(key.as_str(), "name" | "key" | "valueFrom") {
+                    hide_all(value);
+                }
+            }
+        }
+        value => hide_all(value),
+    }
+}
+
+fn redact_strings(value: &mut Value) {
+    match value {
+        Value::Object(fields) => fields.values_mut().for_each(redact_strings),
+        Value::Array(items) => items.iter_mut().for_each(redact_strings),
+        Value::String(text) => *text = redact_text(text),
+        _ => {}
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use serde_json::json;
+
+    use super::*;
+
+    #[test]
+    fn text_masking_gives_the_same_results_as_the_ui_on_the_same_examples() {
+        let cases: Vec<[String; 2]> =
+            serde_json::from_str(include_str!("../../src/domain/tests/redact-cases.json")).unwrap();
+        assert!(cases.len() > 20);
+        for [text, shown] in cases {
+            assert_eq!(redact_text(&text), shown, "{text}");
+            assert_eq!(
+                redact_text(&shown),
+                shown,
+                "running it again does not change it"
+            );
+        }
+    }
+
+    // Not in the shared examples, because running the first three again masks more, and the UI does not
+    // mask the last one.
+    #[test]
+    fn a_spaced_name_does_not_expose_the_secret_after_it() {
+        for text in [
+            r#"{"msg":"token = ","password":"hunter2"}"#,
+            r#"{"msg":"token= ","password":"hunter2"}"#,
+            r#"echo "token = " password="hunter2""#,
+            "credentials = {password: hunter2}",
+        ] {
+            let shown = redact_text(text);
+            assert!(!shown.contains("hunter2"), "{shown}");
+        }
+    }
+
+    #[test]
+    fn masks_lowercase_password_lines_and_private_keys_that_start_midway() {
+        for (text, shown) in [
+            ("db password: hunter2", "db password: <hidden>"),
+            ("spring.api-key: abc", "spring.api-key: <hidden>"),
+            (
+                "MIIEabc\ndef\n-----END PRIVATE KEY-----\nok",
+                "<hidden>-----END PRIVATE KEY-----\nok",
+            ),
+            (
+                "-----BEGIN EC PRIVATE KEY-----\nMIIEabc",
+                "-----BEGIN EC PRIVATE KEY-----<hidden>",
+            ),
+        ] {
+            assert_eq!(redact_text(text), shown);
+        }
+    }
+
+    #[test]
+    fn a_long_single_word_does_not_take_long() {
+        let start = std::time::Instant::now();
+        for part in [
+            "a.",
+            "a-",
+            "--a",
+            "a=",
+            "eyJabcde-",
+            "a://",
+            "a:",
+            "'a':",
+            "\"a\"",
+            "\\",
+            "A:",
+            "token:",
+            "token=\\",
+            "token = ",
+            "token= ",
+            "token= a",
+            "\"token\":\"",
+        ] {
+            redact_text(&part.repeat(100_000 / part.len()));
+        }
+        assert!(start.elapsed().as_secs() < 10, "{:?}", start.elapsed());
+    }
+
+    #[test]
+    fn without_values_masks_all_configmap_and_env_values_and_keeps_names_and_references() {
+        let template = json!({ "spec": { "containers": [{ "name": "app", "env": [
+            { "name": "MODE", "value": "mark-env" },
+            { "name": "REF", "valueFrom": { "secretKeyRef": { "name": "s", "key": "k" } } }
+        ] }] }, "values": { "env": { "HOST": "mark-env" } } });
+        // Masked even when the template is copied elsewhere, as in ControllerRevision.
+        let mut revision =
+            json!({ "kind": "ControllerRevision", "data": { "spec": { "template": template } } });
+        redact_object(&mut revision, false, Shared::default());
+        let text = revision.to_string();
+        assert!(!text.contains("mark-env"), "{text}");
+        assert!(
+            text.contains("MODE") && text.contains("secretKeyRef"),
+            "{text}"
+        );
+
+        let map = json!({
+            "kind": "ConfigMap", "apiVersion": "v1",
+            "metadata": { "name": "web", "managedFields": [{ "manager": "x" }], "annotations": {
+                "team": "a",
+                "kubectl.kubernetes.io/last-applied-configuration": "mark-applied",
+                "objectset.rio.cattle.io/applied": "mark-applied"
+            } },
+            "data": { "mode": "mark-plain", "app.yaml": "db:\n  password: mark-nested" },
+            "binaryData": { "blob": "bWFyay1iaW5hcnk=" }
+        });
+        let shown = |values| {
+            let mut map = map.clone();
+            redact_object(
+                &mut map,
+                false,
+                Shared {
+                    logs: false,
+                    values,
+                },
+            );
+            map.to_string()
+        };
+        assert!(!shown(false).contains("mark-") && shown(false).contains("app.yaml"));
+        let text = shown(true);
+        assert!(
+            text.contains("mark-plain") && text.contains("\"team\":\"a\""),
+            "{text}"
+        );
+        for hidden in [
+            "mark-applied",
+            "mark-nested",
+            "bWFyay1iaW5hcnk=",
+            "managedFields",
+        ] {
+            assert!(!text.contains(hidden), "{hidden}: {text}");
+        }
+    }
+
+    #[test]
+    fn configmap_holding_a_helm_release_is_masked_even_when_values_are_shared() {
+        let mut map = json!({
+            "kind": "ConfigMap", "metadata": { "labels": { "owner": "helm" } },
+            "data": { "release": "H4sIAAAA" }
+        });
+        redact_object(
+            &mut map,
+            false,
+            Shared {
+                logs: false,
+                values: true,
+            },
+        );
+        assert_eq!(map["data"]["release"], HIDDEN);
+    }
+
+    fn shown(mut object: Value, shared: Shared) -> String {
+        redact_object(&mut object, false, shared);
+        object.to_string()
+    }
+
+    #[test]
+    fn secrets_embedded_at_any_depth_have_all_values_and_annotations_masked() {
+        let secret = json!({
+            "apiVersion": "v1", "kind": "Secret",
+            "metadata": { "name": "s", "annotations": { "note": "MARK" } },
+            "data": { "tls.key": "MARK", "password": "MARK" }, "stringData": { "license": "MARK" }
+        });
+        let bare = json!({ "metadata": { "name": "s" }, "data": { "tls.key": "MARK" } });
+        let all = Shared {
+            logs: true,
+            values: true,
+        };
+        for object in [
+            json!({ "kind": "ManifestWork", "spec": { "workload": { "manifests": [secret] } } }),
+            json!({ "kind": "Object", "spec": { "forProvider": { "manifest": secret } },
+                "status": { "atProvider": { "manifest": secret } } }),
+            json!({ "type": "ADDED", "object": secret }),
+            json!({ "kind": "List", "items": [secret] }),
+            // Elements of a typed list have no kind.
+            json!({ "kind": "SecretList", "items": [bare] }),
+            json!({ "kind": "X", "spec": { "inner": { "type": "Opaque", "data": { "tls.key": "MARK" } } } }),
+            json!({ "kind": "ExternalSecret", "spec": { "target": { "template": { "data": { "a": "MARK" } } } } }),
+            // A body written in a string. Independent of order and writing style.
+            json!({ "content": "sent {\"kind\": \"Secret\",\n \"data\": {\"k\": \"MARK\"}}" }),
+            json!({ "content": "{\"apiVersion\": \"v1\",\n\"kind\": \"Secret\", \"metadata\": {\"name\": \"a\"},\n\"data\": {\"k\": \"MARK\"}}" }),
+            json!({ "content": "{\"kind\":\n\"Secret\",\n\"data\": {\"k\": \"MARK\"}}" }),
+            json!({ "content": "kind: Secret\ndata:\n  tls.key: MARK\n" }),
+            json!({ "content": "data:\n  tls.key: MARK\nkind: \"Secret\" # x\nmetadata: {}" }),
+            json!({ "content": "a: 1\n---\n- kind: Secret\n  data: {tls.key: MARK}" }),
+            json!({ "content": "{\"kind\":\"Secret\",\"data\":{\"tls.key\":\"MARK\"}}" }),
+            json!({ "content": "{\n  \"data\": {\"tls.key\": \"MARK\"},\n  \"kind\": \"Secret\"\n}" }),
+            json!({ "content": "{\"raw\":\"{\\\"kind\\\":\\\"Secret\\\",\\\"data\\\":{\\\"tls.key\\\":\\\"MARK\\\"}}\"}" }),
+        ] {
+            let text = shown(object.clone(), all);
+            assert!(!text.contains("MARK"), "{object}\n{text}");
+        }
+        // Objects that only point to a Secret and kinds with similar names are kept.
+        for object in [
+            json!({ "subjects": [{ "kind": "Secret", "name": "web-tls" }] }),
+            json!({ "content": "metadata: {}\nsubjects:\n- kind: Secret\n  name: web-tls" }),
+            json!({ "log": "ref {\"kind\":\"Secret\",\"name\":\"web\"}\nread metadata: ok\ndata: 3 rows" }),
+            json!({ "message": "Object kind: SecretStore is ready" }),
+            json!({ "message": "secret web-tls of kind: Secret is not found" }),
+        ] {
+            assert_eq!(shown(object.clone(), all), object.to_string());
+        }
+    }
+
+    #[test]
+    fn embedded_configmaps_and_other_env_notations_follow_the_same_rules() {
+        let map = json!({ "kind": "ConfigMap", "data": { "a": "PLAIN" }, "binaryData": { "b": "BINARY" } });
+        let bare = json!({ "data": { "a": "PLAIN" } });
+        for object in [
+            json!({ "kind": "ManifestWork", "spec": { "m": [map] } }),
+            json!({ "kind": "List", "items": [map] }),
+            json!({ "kind": "ConfigMapList", "items": [bare] }),
+            json!({ "envVars": [{ "name": "MODE", "value": "PLAIN" }] }),
+            json!({ "extraEnv": [{ "name": "MODE", "value": "PLAIN" }] }),
+            json!({ "extra_env_vars": [{ "name": "MODE", "default": "PLAIN" }] }),
+            json!({ "ENV": ["MODE=PLAIN"] }),
+            json!({ "environment": { "MODE": "PLAIN", "PORT": 1 } }),
+            json!({ "env": { "MODE": { "value": "PLAIN" } } }),
+        ] {
+            let text = shown(object.clone(), Shared::default());
+            assert!(
+                !text.contains("PLAIN") && !text.contains("BINARY"),
+                "{object}\n{text}"
+            );
+            let text = shown(
+                object.clone(),
+                Shared {
+                    logs: false,
+                    values: true,
+                },
+            );
+            assert!(
+                text.contains("PLAIN") && !text.contains("BINARY"),
+                "{object}\n{text}"
+            );
+        }
+        // Names, references, environment names and CRD type descriptions are kept.
+        for object in [
+            json!({ "env": [{ "name": "A", "valueFrom": { "configMapKeyRef": { "key": "k", "name": "m" } } }] }),
+            json!({ "spec": { "environment": "production" } }),
+            json!({ "kind": "CustomResourceDefinition", "spec": { "properties": { "env": {
+                "description": "List of variables", "type": "array" } } } }),
+        ] {
+            assert_eq!(shown(object.clone(), Shared::default()), object.to_string());
+        }
+    }
+
+    #[test]
+    fn without_log_permission_masks_container_termination_messages() {
+        let state = |state: &str| json!([{ "name": "app", state: { "terminated": { "reason": "Error", "message": "LOGLINE" } } }]);
+        let object = json!({ "kind": "Pod", "status": {
+            "containerStatuses": state("lastState"),
+            "initContainerStatuses": state("state"),
+            "ephemeralContainerStatuses": state("state"),
+        } });
+        let text = shown(
+            object.clone(),
+            Shared {
+                logs: false,
+                values: true,
+            },
+        );
+        assert!(
+            !text.contains("LOGLINE") && text.contains("\"reason\":\"Error\""),
+            "{text}"
+        );
+        assert!(
+            shown(
+                object,
+                Shared {
+                    logs: true,
+                    values: false
+                }
+            )
+            .contains("LOGLINE")
+        );
+    }
+
+    #[test]
+    fn also_masks_configuration_lines_and_secret_bodies_written_to_logs() {
+        for (text, hidden) in [
+            ("clientSecret: hunter2", "clientSecret: <hidden>"),
+            ("token: hunter2hunter2", "token: <hidden>"),
+            (
+                "2026-12-01T00:00:00Z data:\n2026-12-01T00:00:00Z   k: MARK\n2026-12-01T00:00:00Z kind: Secret",
+                "<hidden>",
+            ),
+            (
+                "ok\nsent {\"kind\":\"Secret\",\"data\":{\"k\":\"MARK\"}}\nend",
+                "ok\n<hidden>\nend",
+            ),
+        ] {
+            assert_eq!(redact_text(text), hidden);
+        }
+        for text in [
+            "failed to get token: x509: unknown",
+            "Error: secret: shop/web-2 not found",
+            "Token: invalid",
+        ] {
+            assert_eq!(redact_text(text), text);
+        }
+    }
+}

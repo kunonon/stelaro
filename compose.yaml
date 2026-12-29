@@ -1,0 +1,181 @@
+services:
+  dev:
+    build: .
+    init: true
+    # On a Linux host, run with the host's uid and gid so that files written to the working tree
+    # belong to the host user. make up passes HOST_UID and HOST_GID only on Linux. If they are not
+    # passed, it runs as root (Docker Desktop on macOS remaps ownership). exec also runs as this
+    # user.
+    user: "${HOST_UID:-0}:${HOST_GID:-0}"
+    # Start the virtual display (Xvnc), the window manager, and noVNC, which relays the screen to
+    # the browser, and then start the app in development mode. Restarting the container leaves the
+    # previous lock behind and Xvnc fails to start, so remove it first.
+    command:
+      - sh
+      - -c
+      - |
+        rm -f /tmp/.X0-lock /tmp/.X11-unix/X0
+        # Create a password on every startup and protect noVNC with authentication. VncAuth uses
+        # only the first 8 characters, so make it 8 characters long. Create the password file with
+        # umask 077 so that other users cannot read it.
+        PW=$$(tr -dc 'A-Za-z0-9' </dev/urandom | head -c 8)
+        (umask 077 && printf '%s\n' "$$PW" | vncpasswd -f > /tmp/vncpasswd)
+        Xvnc :0 -geometry 1440x900 -SecurityTypes VncAuth -PasswordFile /tmp/vncpasswd -localhost &
+        until [ -S /tmp/.X11-unix/X0 ]; do sleep 0.1; done
+        openbox &
+        websockify --web /usr/share/novnc 6080 localhost:5900 &
+        # Write the password-protected URL to novnc-url.local in the working tree (it matches
+        # *.local in .gitignore) and to the log. Opening the URL connects to the screen without
+        # entering a password. If the password were placed after #, opening the next startup's URL
+        # in the same tab would change only the # part, the page would not reload, and the
+        # connection would stay rejected with the old password. The URL also goes to this log, so
+        # using # would hide nothing. That is why it goes after ?.
+        URL="http://localhost:6080/?password=$$PW"
+        rm -f /app/novnc-url.local
+        (umask 077 && echo "$$URL" > /app/novnc-url.local)
+        echo "stelaro: open $$URL"
+        # Put the kubeconfig that k3s wrote at the standard path so that the development cluster
+        # appears in the app's cluster picker. k3s writes the server as 127.0.0.1 and the name as
+        # default, so change them to the service name and a recognizable name. If k3s does not start
+        # within 60 seconds, start the app without a kubeconfig. HOME persists in a volume, so
+        # remove the previous startup's kubeconfig first, to avoid using it when the wait times out.
+        # The wait happens only once, so when giving up, log the reason and the recovery steps.
+        rm -f ~/.kube/config
+        if timeout 60 sh -c 'until [ -s /k3s/kubeconfig.yaml ]; do sleep 0.2; done'; then
+          mkdir -p ~/.kube \
+            && sed -e 's|https://127.0.0.1:6443|https://k3s:6443|' -e 's|: default$|: stelaro-dev|' \
+              /k3s/kubeconfig.yaml > ~/.kube/config
+        else
+          echo "stelaro: k3s did not write /k3s/kubeconfig.yaml within 60 seconds, so stelaro-dev is not set up. Run 'make down' and 'make up' to retry." >&2
+        fi
+        pnpm install --frozen-lockfile && pnpm tauri dev
+    depends_on:
+      dev-init:
+        condition: service_completed_successfully
+      # Start after k3s has finished removing the previous startup's kubeconfig (the k3s healthcheck
+      # below). This does not wait for k3s itself to start. Giving up after 60 seconds and starting
+      # the app without a kubeconfig is done by the command above.
+      k3s:
+        condition: service_healthy
+    ports:
+      # The app's screen. noVNC is protected with a password created on every startup. The
+      # password-protected URL appears in novnc-url.local and make logs. It is not exposed outside
+      # this machine.
+      - "127.0.0.1:6080:6080"
+    environment:
+      DISPLAY: ":0"
+      # The image may have no home directory for the host's uid, so keep it in a volume.
+      HOME: /home/dev
+    volumes:
+      - .:/app
+      # Keep node_modules on the container side so that native binaries for the host (macOS) do not
+      # get mixed in.
+      - node_modules:/app/node_modules
+      - pnpm_store:/pnpm-store
+      # Rust build artifacts and downloaded crates. Placing them in a bind mount is slow, and they
+      # would mix with the host's artifacts.
+      - target:/app/src-tauri/target
+      - cargo_registry:/usr/local/cargo/registry
+      - dev_home:/home/dev
+      - k3s_kubeconfig:/k3s:ro
+
+  # Runs once as root before dev and changes the owner of the places dev writes to to the uid and
+  # gid that run dev. Otherwise, files left over from an earlier run as root could not be written by
+  # dev with the host's uid. Only files with a different owner are fixed, so from the second time on
+  # it just walks the tree and ends. If it stops partway, the next startup fixes the rest.
+  dev-init:
+    build: .
+    user: "0:0"
+    environment:
+      HOST_UID: ${HOST_UID:-0}
+      HOST_GID: ${HOST_GID:-0}
+    command:
+      - sh
+      - -c
+      - |
+        set -e
+        # When running as root (macOS, and startups that do not go through make), there is nothing
+        # to fix.
+        [ "$$HOST_UID" = 0 ] && exit 0
+        owner="$$HOST_UID:$$HOST_GID"
+        # Only the containers use the volumes, so fix everything with a different owner.
+        find /volumes \( ! -uid "$$HOST_UID" -o ! -gid "$$HOST_GID" \) -exec chown -h "$$owner" {} +
+        # When the top level of the working tree appears to be owned by root (rootless Docker,
+        # Docker Desktop), every file appears to be owned by root and all of them would be
+        # rewritten, so do not touch the working tree.
+        [ "$$(stat -c %u /app)" = 0 ] && exit 0
+        # If a volume mount point does not exist, Docker creates it as root when dev starts, so
+        # create it first and fix it below.
+        mkdir -p /app/node_modules /app/src-tauri/target
+        # In the working tree, fix only what is owned by root. node_modules and src-tauri/target are
+        # volume mount points, and their contents on the host were created by make host, so fix only
+        # the directories themselves and do not descend into them.
+        find /app -xdev \( -path /app/node_modules -o -path /app/src-tauri/target \) -prune -uid 0 -exec chown -h "$$owner" {} + \
+          -o -uid 0 -exec chown -h "$$owner" {} +
+    volumes:
+      # Mount without overlaying the volumes, so that the mount point directories in the working
+      # tree (on the host side) are reachable too.
+      - .:/app
+      - node_modules:/volumes/node_modules
+      - pnpm_store:/volumes/pnpm-store
+      - target:/volumes/target
+      - cargo_registry:/volumes/cargo-registry
+      - dev_home:/volumes/home
+
+  # The development Kubernetes cluster (k3s). The app connects to it. It runs kubelet and containerd
+  # inside the container, so it needs privileged. The API server port is not published to the host
+  # and is reachable only from the dev container.
+  k3s:
+    image: rancher/k3s:v1.37.3-k3s1
+    # If the previous startup's kubeconfig remains, the dev container copies a kubeconfig with old
+    # certificates, so remove it on every startup. k3s rewrites the kubeconfig on every startup, so
+    # if the file exists, the current k3s wrote it.
+    entrypoint:
+      - sh
+      - -c
+      - rm -f /output/kubeconfig.yaml /tmp/stale-kubeconfig-removed && touch /tmp/stale-kubeconfig-removed && exec /bin/k3s "$$@"
+      - sh
+    # Become healthy once the previous startup's kubeconfig has been removed. dev waits for this
+    # before waiting for the kubeconfig, so it never copies the old file from before the removal.
+    # This is not a signal for waiting until k3s has started.
+    healthcheck:
+      test: ["CMD", "test", "-f", "/tmp/stale-kubeconfig-removed"]
+      interval: 30s
+      start_period: 30s
+      start_interval: 1s
+    # Fix the node name. By default it is the container's hostname, so each time the container is
+    # recreated it registers as a different node. The previous node stays NotReady, the Pods on it
+    # become Terminating, and Pods that do not belong to a Deployment or the like do not come back.
+    command: server --tls-san k3s --node-name k3s
+    # If the container is recreated and its IP changes, kube-proxy inside k3s exits, taking k3s with
+    # it, with "NodeIPs changed" (exit code 1). Restart only when it exits with a failure. Do not
+    # start it when Docker starts.
+    restart: on-failure:3
+    privileged: true
+    tmpfs:
+      - /run
+      - /var/run
+    environment:
+      # Output path of the kubeconfig that contains the admin key. It is written to a volume, not to
+      # the working tree.
+      K3S_KUBECONFIG_OUTPUT: /output/kubeconfig.yaml
+      K3S_KUBECONFIG_MODE: "644"
+    volumes:
+      # Cluster state, including certificates. If it is lost, the contents of the kubeconfig change
+      # on every startup.
+      - k3s_data:/var/lib/rancher/k3s
+      - k3s_kubeconfig:/output
+      # Node password. The cluster state (k3s_data) remembers this password for the same node name,
+      # so if it is regenerated when the container is recreated, the node registration is rejected
+      # (Node password rejected).
+      - k3s_node:/etc/rancher/node
+
+volumes:
+  node_modules:
+  pnpm_store:
+  target:
+  cargo_registry:
+  dev_home:
+  k3s_data:
+  k3s_kubeconfig:
+  k3s_node:

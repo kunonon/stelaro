@@ -1,0 +1,250 @@
+{
+  "$schema": "https://biomejs.dev/schemas/2.6.10/schema.json",
+  "vcs": {
+    "enabled": true,
+    "clientKind": "git",
+    "useIgnoreFile": true
+  },
+  "files": {
+    "ignoreUnknown": false,
+    "includes": [
+      "**",
+      "!**/src-tauri/target",
+      "!**/src-tauri/gen",
+      "!**/pnpm-lock.yaml"
+    ]
+  },
+  "formatter": {
+    "enabled": true,
+    "indentStyle": "space"
+  },
+  "linter": {
+    "enabled": true,
+    "rules": {
+      "preset": "recommended",
+      "style": {
+        "noRestrictedImports": {
+          "level": "error",
+          "options": {
+            "patterns": [
+              {
+                "group": [
+                  "@base-ui/react",
+                  "@base-ui/react/**",
+                  "lucide-react",
+                  "monaco-editor",
+                  "monaco-editor/**",
+                  "@xterm/**",
+                  "cn"
+                ],
+                "message": "Use rendering libraries only inside the custom components in src/adapter/in/ui. Screens import the custom components."
+              },
+              {
+                "group": ["@tauri-apps/**"],
+                "message": "Use the Tauri API (side effects) only inside the port implementations in src/adapter/out."
+              }
+            ]
+          }
+        }
+      }
+    }
+  },
+  "javascript": {
+    "formatter": {
+      "quoteStyle": "double",
+      "semicolons": "asNeeded"
+    }
+  },
+  "css": {
+    "parser": {
+      "tailwindDirectives": true
+    }
+  },
+  "assist": {
+    "enabled": true,
+    "actions": {
+      "source": {
+        "organizeImports": "on"
+      }
+    }
+  },
+  "overrides": [
+    {
+      "includes": ["src/adapter/in/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "@base-ui/react",
+                      "@base-ui/react/**",
+                      "lucide-react",
+                      "monaco-editor",
+                      "monaco-editor/**",
+                      "@xterm/**",
+                      "cn"
+                    ],
+                    "message": "Use rendering libraries only inside the custom components in src/adapter/in/ui. Screens import the custom components."
+                  },
+                  {
+                    "group": ["@tauri-apps/**"],
+                    "message": "Use the Tauri API (side effects) only inside the port implementations in src/adapter/out."
+                  },
+                  {
+                    "group": ["@/adapter/out/**", "**/out/**"],
+                    "message": "adapter/in does not import the implementations in adapter/out. It receives ports (main.tsx passes the implementations)."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/adapter/in/ui/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": ["@tauri-apps/**"],
+                    "message": "Use the Tauri API (side effects) only inside the port implementations in src/adapter/out."
+                  },
+                  {
+                    "group": ["@/adapter/out/**", "**/out/**"],
+                    "message": "adapter/in does not import the implementations in adapter/out. It receives ports (main.tsx passes the implementations)."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/adapter/out/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "@base-ui/react",
+                      "@base-ui/react/**",
+                      "lucide-react",
+                      "monaco-editor",
+                      "monaco-editor/**",
+                      "@xterm/**",
+                      "cn"
+                    ],
+                    "message": "Use rendering libraries only inside the custom components in src/adapter/in/ui."
+                  },
+                  {
+                    "group": ["@/adapter/in/**", "**/in/**"],
+                    "message": "adapter/out does not import adapter/in."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/port/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "@base-ui/react",
+                      "@base-ui/react/**",
+                      "lucide-react",
+                      "monaco-editor",
+                      "monaco-editor/**",
+                      "@xterm/**",
+                      "cn",
+                      "react",
+                      "react/**",
+                      "react-dom",
+                      "react-dom/**"
+                    ],
+                    "message": "port can import only domain. It does not use React or rendering libraries."
+                  },
+                  {
+                    "group": ["@tauri-apps/**"],
+                    "message": "Use the Tauri API (side effects) only inside the port implementations in src/adapter/out."
+                  },
+                  {
+                    "group": ["@/adapter/**", "**/adapter/**"],
+                    "message": "port can import only domain. It does not import adapter."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["src/domain/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "patterns": [
+                  {
+                    "group": [
+                      "@base-ui/react",
+                      "@base-ui/react/**",
+                      "lucide-react",
+                      "monaco-editor",
+                      "monaco-editor/**",
+                      "@xterm/**",
+                      "cn",
+                      "react",
+                      "react/**",
+                      "react-dom",
+                      "react-dom/**"
+                    ],
+                    "message": "domain does not import React or rendering libraries."
+                  },
+                  {
+                    "group": ["@tauri-apps/**"],
+                    "message": "Use the Tauri API (side effects) only inside the port implementations in src/adapter/out."
+                  },
+                  {
+                    "group": [
+                      "@/port/**",
+                      "**/port/**",
+                      "@/adapter/**",
+                      "**/adapter/**"
+                    ],
+                    "message": "domain does not import port or adapter."
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

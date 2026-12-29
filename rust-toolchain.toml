@@ -1,0 +1,5 @@
+[toolchain]
+# Keep this in step with the version of the rust image in the Dockerfile and the version written in
+# docs/development.md, "Running on the host". When upgrading, change all 3 places.
+channel = "1.100.1"
+components = ["clippy", "rustfmt"]
