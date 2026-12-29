@@ -54,6 +54,8 @@ stelaro is released for macOS 13.3 or later, as a universal app for Apple silico
 2. Open it and drag **stelaro** to **Applications**.
 3. Allow the first launch. The app is not notarized by Apple, so macOS blocks it once: try to open it, then go to **System Settings → Privacy & Security** and click **Open Anyway**.
 
+To remove the app and its data, see [Uninstalling on macOS](docs/settings.md#uninstalling-on-macos).
+
 Windows and Linux builds are not published. The code is written to be cross-platform, and development happens on Linux in a container, but only macOS is released.
 
 ## Documentation
@@ -70,7 +72,7 @@ Windows and Linux builds are not published. The code is written to be cross-plat
 | [Logs and terminals](docs/logs-and-terminals.md)         | Following and searching logs, shells, debug containers, temporary pods              |
 | [Pod operations](docs/pod-operations.md)                 | Deleting, evicting, resizing, port forwarding, file transfer                        |
 | [Operation Log and notifications](docs/operation-log.md) | What was sent to the cluster, missing permissions, notifications                    |
-| [Settings](docs/settings.md)                             | The settings file, read-only mode, checking for updates                             |
+| [Settings](docs/settings.md)                             | The settings file, read-only mode, updates, stored data, uninstalling               |
 | [Development](docs/development.md)                       | Running the app, code structure, changing the settings format                       |
 | [Releasing](docs/releasing.md)                           | Branches, CI, how a release is made                                                 |
 
