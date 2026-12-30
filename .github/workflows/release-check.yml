@@ -1,0 +1,44 @@
+name: Release checks
+
+# A dedicated workflow (not conditional jobs in ci.yml) so that push runs never emit a
+# skipped check run under the same name, which could ambiguously satisfy the required
+# check on the release PR.
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  version-check:
+    name: Version bump check (release PRs)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # That the version is not below CURRENT_SCHEMA_VERSION is checked by
+      # src/adapter/out/tests/version-consistency.test.ts.
+      - name: Check version was bumped
+        run: |
+          version="$(grep -m1 '^version = ' src-tauri/Cargo.toml | cut -d'"' -f2)"
+          if [ -z "$version" ]; then
+            echo "::error::Could not read the version from src-tauri/Cargo.toml."
+            exit 1
+          fi
+          if git ls-remote --exit-code --tags origin "refs/tags/v${version}" > /dev/null; then
+            echo "::error::src-tauri/Cargo.toml is still ${version}, which is already released as v${version}. Merge a version bump PR into develop before releasing."
+            exit 1
+          fi
+
+  # Leaves the dmg on the run, so it can be tried on a Mac before the release PR is merged.
+  build:
+    name: Release build
+    uses: ./.github/workflows/build-macos.yml
