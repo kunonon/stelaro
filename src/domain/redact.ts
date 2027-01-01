@@ -118,7 +118,7 @@ function covers(spans: readonly Span[], at: number): boolean {
 function joined(spans: Span[]): Span[] {
   const result: Span[] = []
   for (const span of spans.sort((a, b) => a.start - b.start)) {
-    const last = result.at(-1)
+    const last = result[result.length - 1]
     if (
       last &&
       (span.start < last.end ||

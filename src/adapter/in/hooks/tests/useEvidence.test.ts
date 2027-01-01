@@ -9,7 +9,7 @@ import {
   type ResourceKind,
   type ResourceRef,
 } from "@/domain/resource"
-import type { ReadOutcome } from "@/port/cluster-api"
+import type { ClusterApi, ReadOutcome } from "@/port/cluster-api"
 
 afterEach(cleanup)
 
@@ -65,7 +65,9 @@ const REFUSED = {
 }
 
 async function saveEvidence(
-  answers: (kind: ResourceKind) => ReturnType<typeof read> | typeof REFUSED,
+  answers: (
+    kind: ResourceKind,
+  ) => Awaited<ReturnType<ClusterApi["readObjects"]>>,
   object: ReadOutcome<{ object: unknown }> = {
     kind: "read",
     readAt: 1,
