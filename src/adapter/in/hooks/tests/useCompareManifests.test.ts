@@ -272,3 +272,29 @@ it("shows the done count; cancelling sends no more and ignores answers that arri
   expect(await shown.compare()).toHaveLength(10)
   expect(shown.view()).toMatchObject({ comparing: null, cancelled: false })
 })
+
+it("cannot read a document with an integer too large to compare, and still compares the other items", async () => {
+  const item = (name: string, big: string) =>
+    `- {apiVersion: v1, kind: ConfigMap, metadata: {name: ${name}}, big: ${big}}\n`
+  const object = (name: string, big: number) => ({
+    apiVersion: "v1",
+    kind: "ConfigMap",
+    metadata: { name },
+    big,
+  })
+  const shown = show(
+    `apiVersion: v1\nkind: List\nx: &all\n${item("small", "1")}${item("large", "9007199254740993")}items: *all\n`,
+    {
+      "ConfigMap/small": object("small", 1),
+      "ConfigMap/large": object("large", 2 ** 53),
+    },
+  )
+
+  const documents = await shown.compare()
+
+  expect(documents.map(({ label, state }) => [label, state])).toEqual([
+    ["ConfigMap small", "same"],
+    ["ConfigMap large", "unread"],
+  ])
+  expect(documents[1].reason).toContain("Use kubectl")
+})

@@ -1,15 +1,20 @@
 import {
+  type Alias,
   type Document,
+  isAlias,
   isCollection,
   isMap,
   isNode,
+  isPair,
   isScalar,
   isSeq,
   LineCounter,
+  type Node,
   type Pair,
   parseAllDocuments,
   stringify,
   type Tags,
+  visit,
 } from "yaml"
 import { dataKindOf, dataSize, dataSizeProblem } from "@/domain/data-entries"
 import { isRecord, list } from "@/domain/json"
@@ -142,6 +147,7 @@ export function parseManifest(
   }
   const { value } = read
   problems.push(
+    ...integerProblems(document.contents, aliasTargets(document), problemAt),
     ...checkManifest(value, {
       scope,
       checkFields,
@@ -189,6 +195,65 @@ export function readValue(
   } catch (cause) {
     return { error: cause instanceof Error ? cause.message : String(cause) }
   }
+}
+
+// The node each alias refers to: the last one before it with that anchor. Built once per document,
+// because Alias.resolve walks the whole document on every call.
+export function aliasTargets(document: Document): ReadonlyMap<Alias, unknown> {
+  const anchors = new Map<string, unknown>()
+  const targets = new Map<Alias, unknown>()
+  visit(document, {
+    Node: (_, node) => {
+      if (isAlias(node)) targets.set(node, anchors.get(node.source))
+      else if (node.anchor) anchors.set(node.anchor, node)
+    },
+  })
+  return targets
+}
+
+// An integer as YAML 1.1 writes it: decimal, binary, octal or hexadecimal, with optional `_`.
+const INTEGER = /^[-+]?(0b[01_]+|0x[0-9a-fA-F_]+|[0-9][0-9_]*)$/
+
+// Integers that became a rounded number when read, and so would be changed by sending the value
+// back. The text as written is checked, because a fraction or an exponent reads as the same number.
+// Follows aliases, and reports each number once, where it is written. The message leaves out the
+// number, which may be a Secret value.
+export function integerProblems(
+  node: unknown,
+  targets: ReadonlyMap<Alias, unknown>,
+  problemAt: ProblemAt,
+): ManifestProblem[] {
+  const problems: ManifestProblem[] = []
+  const seen = new Set<unknown>()
+  const walk = (from: unknown) => {
+    if (!isNode(from) && !isPair(from)) return
+    visit(from as Node, {
+      Node: (_, found) => {
+        if (seen.has(found)) return visit.SKIP
+        seen.add(found)
+        if (isAlias(found)) {
+          walk(targets.get(found))
+        } else if (
+          isScalar(found) &&
+          typeof found.value === "number" &&
+          !Number.isSafeInteger(found.value) &&
+          INTEGER.test(found.source ?? "") &&
+          found.range
+        ) {
+          problems.push(
+            problemAt(
+              "error",
+              "This integer is beyond ±9007199254740991, so this app can't handle it exactly and the value shown may already be rounded. Use kubectl to edit this resource.",
+              found.range[0],
+              found.range[1],
+            ),
+          )
+        }
+      },
+    })
+  }
+  walk(node)
+  return problems
 }
 
 // Checks the contents of one resource. locate turns the findings into places in the body.

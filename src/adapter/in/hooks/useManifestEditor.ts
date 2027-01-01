@@ -640,7 +640,11 @@ export function useManifestEditor(
       secret: maskSecrets,
     })
     if ("error" in merged) return null
-    const prepared = prepareUpdate(latest, parseManifest(merged.text).value)
+    // The merged text takes the newest status and the like, which may hold something that cannot be
+    // sent (an integer too large to keep exactly).
+    const { value, problems } = parseManifest(merged.text)
+    if (problems.some((problem) => problem.severity === "error")) return null
+    const prepared = prepareUpdate(latest, value)
     return "error" in prepared ? null : prepared
   }
 

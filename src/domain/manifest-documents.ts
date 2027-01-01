@@ -1,8 +1,11 @@
 // Splits multiple documents separated by `---` into single resources and validates them. Used by
 // bulk creation and comparison with the cluster.
+import { isAlias, isMap, isSeq } from "yaml"
 import { isRecord, record, text as textOf } from "@/domain/json"
 import {
+  aliasTargets,
   checkManifest,
+  integerProblems,
   isEmptyDocument,
   lineEnd,
   type ManifestProblem,
@@ -95,20 +98,41 @@ export function splitManifest(
       add(lineOf(start), null, [...syntax, problem])
       continue
     }
-    // base is the location of the value within the document. Problems in List elements are still
-    // reported by line and column of the original body.
-    const walk = (value: unknown, base: Path) => {
+    const targets = aliasTargets(document)
+    const follow = (node: unknown) => (isAlias(node) ? targets.get(node) : node)
+    // For items that cannot be told apart in the text (a List that takes its items through `<<`),
+    // the whole document is checked, once.
+    let whole: ManifestProblem[] | undefined
+    const wholeProblems = () => {
+      whole ??= integerProblems(document.contents, targets, problemAt)
+      return whole
+    }
+    // base is the location of the value within the document, and node is where it is written
+    // (undefined if that cannot be told). Problems in List elements are still reported by line and
+    // column of the original body.
+    const walk = (value: unknown, node: unknown, base: Path) => {
       if (isList(value)) {
         const items = Array.isArray(value.items) ? value.items : []
         if (items.length === 0) empty += 1
+        const list = follow(node)
+        const written = follow(
+          isMap(list) ? list.get("items", true) : undefined,
+        )
         items.forEach((item, at) => {
-          walk(item, [...base, "items", at])
+          walk(item, isSeq(written) ? written.items[at] : undefined, [
+            ...base,
+            "items",
+            at,
+          ])
         })
         return
       }
       add(lineOf(rangeOf(document, base, text)[0]), value, [
         // Syntax notes are per document, so they are not repeated on List elements.
         ...(base.length === 0 ? syntax : []),
+        ...(node === undefined
+          ? wholeProblems()
+          : integerProblems(node, targets, problemAt)),
         ...checkManifest(value, {
           scope,
           locate: ({ path, severity, message }) =>
@@ -120,7 +144,7 @@ export function splitManifest(
         }),
       ])
     }
-    walk(read.value, [])
+    walk(read.value, document.contents, [])
   }
   return { documents: keyed(found, scope.defaultNamespace), empty }
 }
