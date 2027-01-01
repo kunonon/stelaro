@@ -1189,6 +1189,16 @@ describe("confirmation before saving", () => {
     expect(labels(edited.result.current.merge?.both)).toEqual(["status.seen"])
   })
 
+  it("does not resend when the newest status holds an integer too large to keep exactly", async () => {
+    const source = version("7", { status: { seen: 1 } })
+    const latest = version("8", { status: { seen: 2 ** 53 } })
+    const { api, sent } = scripted(rejected(409))
+    const { result } = render(api, { source, reads: [latest] })
+    await act(() => result.current.check())
+    expect(sent).toHaveLength(1)
+    expect(result.current.merge).not.toBeNull()
+  })
+
   it("does not resend automatically on a save conflict even if only controller fields differ", async () => {
     const { api, sent } = scripted(
       { kind: "done", warnings: [], object: EDITED },
@@ -1484,4 +1494,75 @@ it("clears the reason for rejecting a create before sending (outside the writabl
   expect(reasonOf(result)).toBe("This tab can change only namespace team-a")
   act(() => result.current.setText(result.current.text.replace("red", "blue")))
   expect(reasonOf(result)).toBe("")
+})
+
+describe("integers too large to keep exactly", () => {
+  const manifest = (maxBytes: string, id: string, note = "a") =>
+    `apiVersion: v1\nkind: ConfigMap\nmetadata:\n  name: a\n  namespace: default\nspec:\n  maxBytes: ${maxBytes}\n  id: ${id}\n  note: ${note}\n`
+
+  it.each([
+    ["as written", "9223372036854775807", "9007199254740993"],
+    ["already rounded", "9223372036854776000", "9007199254740992"],
+  ])("are neither checked nor saved (%s)", async (_, maxBytes, id) => {
+    const applyManifest = vi.fn<ClusterApi["applyManifest"]>()
+    const { result } = renderHook(() =>
+      useManifestEditor(
+        { ...portOf(applyManifest), applyManifest },
+        "c1",
+        "update",
+        CONFIG_MAP,
+        () => {},
+      ),
+    )
+    act(() => result.current.setText(manifest(maxBytes, id, "b")))
+
+    await reviewAndSave(result)
+
+    expect(result.current.problems.map(({ startLine }) => startLine)).toEqual([
+      7, 8,
+    ])
+    expect(reasonOf(result)).toBe("Fix the errors in the manifest first")
+    expect(applyManifest).not.toHaveBeenCalled()
+  })
+
+  it("are errors in a loaded resource, whose values are already rounded", async () => {
+    const applyManifest = vi.fn<ClusterApi["applyManifest"]>()
+    const source = { ...CONFIG_MAP, spec: { maxBytes: 2 ** 63, note: "a" } }
+    const { result } = renderHook(() =>
+      useManifestEditor(
+        { ...portOf(applyManifest), applyManifest },
+        "c1",
+        "update",
+        source,
+        () => {},
+      ),
+    )
+    act(() =>
+      result.current.setText(result.current.text.replace("note: a", "note: b")),
+    )
+
+    await reviewAndSave(result)
+
+    expect(result.current.hasErrors).toBe(true)
+    expect(applyManifest).not.toHaveBeenCalled()
+  })
+
+  it("are not created", async () => {
+    const applyManifest = vi.fn<ClusterApi["applyManifest"]>()
+    const { result } = renderHook(() =>
+      useManifestEditor(
+        { ...portOf(applyManifest), applyManifest },
+        "c1",
+        "create",
+        CONFIG_MAP,
+        () => {},
+      ),
+    )
+    act(() => result.current.setText(manifest("9223372036854775807", "1", "b")))
+
+    await act(() => result.current.save())
+
+    expect(reasonOf(result)).toBe("Fix the errors in the manifest first")
+    expect(applyManifest).not.toHaveBeenCalled()
+  })
 })

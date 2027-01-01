@@ -179,3 +179,97 @@ it("reports a self-referencing anchor as an error without following the value", 
     split("&r\nkind: List\napiVersion: v1\nitems:\n  - *r\n").rows,
   ).toEqual([row("Document at line 2", 2, message.replace("1", "2"))])
 })
+
+const unsafe = (label: number) =>
+  `error ${label} This integer is beyond ±9007199254740991, so this app can't handle it exactly and the value shown may already be rounded. Use kubectl to edit this resource.`
+const item = (name: string, more = "") =>
+  `{apiVersion: v1, kind: ConfigMap, metadata: {name: ${name}, namespace: app}${more}}`
+const big = ", big: 9007199254740993"
+
+it("reports a too large integer on its line, only in the document that has it", () => {
+  const { rows } = split(
+    `${configMap("one")}---\n${configMap("two", "big: 9007199254740993")}`,
+  )
+
+  expect(rows).toEqual([
+    row("ConfigMap one", 1),
+    row("ConfigMap two", 7, unsafe(12)),
+  ])
+})
+
+it.each([
+  ["items", ["items:", `- ${item("one")}`, `- ${item("two", big)}`], 5],
+  [
+    "a nested List",
+    [
+      "items:",
+      "- apiVersion: v1",
+      "  kind: List",
+      "  items:",
+      `  - ${item("one")}`,
+      `  - ${item("two", big)}`,
+    ],
+    8,
+  ],
+  [
+    "items that are an alias",
+    ["x: &all", `- ${item("one")}`, `- ${item("two", big)}`, "items: *all"],
+    5,
+  ],
+  [
+    "an item that is an alias of a List",
+    [
+      "x: &list",
+      "  kind: List",
+      "  items:",
+      `  - ${item("one")}`,
+      `  - ${item("two", big)}`,
+      "items: [*list]",
+    ],
+    7,
+  ],
+])(
+  "reports a too large integer on the List item only (%s)",
+  (_, body, line) => {
+    const { rows } = split(lines("apiVersion: v1", "kind: List", ...body))
+
+    expect(rows.map(({ label, problems }) => [label, problems])).toEqual([
+      ["ConfigMap one", []],
+      ["ConfigMap two", [unsafe(line)]],
+    ])
+  },
+)
+
+it("reports a too large integer on every item of a List that takes its items through <<", () => {
+  const { rows } = split(
+    lines(
+      "apiVersion: v1",
+      "kind: List",
+      "x: &base",
+      "  items:",
+      `  - ${item("one")}`,
+      `  - ${item("two", big)}`,
+      "<<: *base",
+    ),
+  )
+
+  expect(rows.map(({ problems }) => problems)).toEqual([
+    [unsafe(6)],
+    [unsafe(6)],
+  ])
+})
+
+it("follows an alias in a List item to where the too large integer is written", () => {
+  const { rows } = split(
+    lines(
+      "apiVersion: v1",
+      "kind: List",
+      "x: &big 9007199254740993",
+      "items:",
+      `- ${item("one")}`,
+      `- ${item("two", ", big: *big")}`,
+    ),
+  )
+
+  expect(rows.map(({ problems }) => problems)).toEqual([[], [unsafe(3)]])
+})

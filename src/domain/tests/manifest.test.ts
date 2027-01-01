@@ -695,3 +695,69 @@ it("warns of overwriting only for rules of an aggregating ClusterRole", () => {
   expect(parseManifest(text(RBAC, RULES, false)).problems).toEqual([])
   expect(parseManifest(text("example.com/v1", RULES)).problems).toEqual([])
 })
+
+describe("integers too large to keep exactly", () => {
+  const MESSAGE =
+    "This integer is beyond ±9007199254740991, so this app can't handle it exactly and the value shown may already be rounded. Use kubectl to edit this resource."
+  const widget = (...spec: string[]) =>
+    `apiVersion: example.com/v1\nkind: Widget\nmetadata:\n  name: web\n${spec.join("\n")}\n`
+  const at = (text: string) =>
+    parseManifest(text).problems.map(
+      ({ severity, message, startLine, startColumn, endColumn }) => {
+        expect([severity, message]).toEqual(["error", MESSAGE])
+        return `${startLine}:${startColumn}-${endColumn}`
+      },
+    )
+
+  it.each([
+    ["as written", "9223372036854775807", "9007199254740993"],
+    ["already rounded", "9223372036854776000", "9007199254740992"],
+  ])("are errors on their lines (%s)", (_, maxBytes, id) => {
+    const text = widget(
+      "spec:",
+      `  maxBytes: ${maxBytes}`,
+      `  id: ${id}`,
+      "  note: a",
+    )
+
+    expect(at(text)).toEqual(["6:13-32", "7:7-23"])
+    expect(parseManifest(text).value).toMatchObject({ spec: { note: "a" } })
+  })
+
+  it.each([
+    "9007199254740992",
+    "-9007199254740992",
+    "+9007199254740993",
+    "0x20000000000001",
+    "-0b100000000000000000000000000000000000000000000000000001",
+    "0400000000000000001",
+    "089007199254740993",
+    "9_007_199_254_740_993",
+    '!!int "9007199254740993"',
+  ])("include %s", (written) => {
+    expect(at(widget(`big: ${written}`))).toHaveLength(1)
+  })
+
+  it.each([
+    "9007199254740991",
+    "-9007199254740991",
+    '"9223372036854775807"',
+    "'9223372036854775807'",
+    "!!str 9223372036854775807",
+    "9223372036854775807.0",
+    "1e21",
+    "1.5",
+  ])("do not include %s", (written) => {
+    expect(at(widget(`big: ${written}`))).toEqual([])
+  })
+
+  it("include map keys", () => {
+    expect(at(widget("ids:", "  9007199254740993: a"))).toEqual(["6:3-19"])
+  })
+
+  it("are reported once where written, however often an alias refers to them", () => {
+    expect(
+      at(widget("a: &big 9007199254740993", "b: *big", "c: *big")),
+    ).toEqual(["5:9-25"])
+  })
+})

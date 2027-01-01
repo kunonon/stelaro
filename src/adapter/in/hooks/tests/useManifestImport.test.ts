@@ -460,3 +460,13 @@ it("does not send the previous text until the split catches up with the current 
   expect(applyManifest).not.toHaveBeenCalled()
   expect(seen[seen.length - 1].view.blocked).toBeNull()
 })
+
+it("creates nothing while a document holds an integer too large to keep exactly", async () => {
+  const shown = show(
+    join(map("one"), map("two", "app", "big: 9007199254740993\n")),
+  )
+  await shown.create()
+
+  expect(shown.view().blocked).not.toBe("")
+  expect(shown.applyManifest).not.toHaveBeenCalled()
+})
