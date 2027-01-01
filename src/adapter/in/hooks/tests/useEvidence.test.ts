@@ -71,17 +71,17 @@ async function saveEvidence(
     readAt: 1,
     object: WEB,
   },
+  target: ResourceRef = {
+    kind: REPLICA_SET_KIND,
+    namespace: "shop",
+    name: "web",
+  },
 ) {
   const { api, transfers } = fakeApi()
   const { desktop, picked } = fakeDesktopApi()
   picked.folder = "/home/me"
   api.readObject = async () => object
   api.readObjects = async (_id, kind) => answers(kind)
-  const target: ResourceRef = {
-    kind: REPLICA_SET_KIND,
-    namespace: "shop",
-    name: "web",
-  }
   const { result } = renderHook(() =>
     useEvidence(
       desktop,
@@ -177,6 +177,34 @@ it("if Pods, events and object are unreadable, notes it and exports the on-scree
   expect(notes).toContain("Couldn't read ReplicaSet/web again")
   expect(notes).toContain("Couldn't read events: forbidden")
   expect(notes).toContain("The pods were not read")
+})
+
+it("an unclosed bracket in one event does not mask the other events", async () => {
+  const event = (name: string, message: string) => ({
+    key: name,
+    name,
+    namespace: "shop",
+    cells: ["Warning", "Failed", "pod/web-a", message],
+    object: {},
+  })
+  const { files } = await saveEvidence(
+    () => ({
+      kind: "read",
+      readAt: 1,
+      table: {
+        columns: ["Type", "Reason", "Object", "Message"],
+        rows: [event("e1", "TOKEN: [hunter2"), event("e2", "still here")],
+        truncated: false,
+      },
+    }),
+    { kind: "read", readAt: 1, object: pod("web-a", "rs1").object },
+    { kind: POD_KIND, namespace: "shop", name: "web-a" },
+  )
+  const events = files.documents.find(({ file }) => file === "events.txt")
+  expect(events?.text).toBe(
+    "(no time)  Warning  Failed  pod/web-a  TOKEN: <hidden>\n" +
+      "(no time)  Warning  Failed  pod/web-a  still here\n",
+  )
 })
 
 it("during export, shows the number of finished logs along with the total", async () => {

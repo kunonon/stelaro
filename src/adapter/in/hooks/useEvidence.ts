@@ -194,7 +194,15 @@ async function collect(
       text:
         events.length === 0 && notes.length > 0
           ? "No events were read. See contents.txt for what is missing.\n"
-          : redactText(eventsText(events, time)).text,
+          : events.length === 0
+            ? eventsText(events, time)
+            : // One event at a time, so that an unclosed bracket does not mask the events after it
+              events
+                .map((event) => {
+                  const line = eventsText([event], time).slice(0, -1)
+                  return `${redactText(line).text}\n`
+                })
+                .join(""),
     },
   ]
   const plans = pods.map(evidenceLogs)

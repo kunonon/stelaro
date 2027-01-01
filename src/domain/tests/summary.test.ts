@@ -124,6 +124,20 @@ it("adding YAML and logs masks and counts secret-looking values, and notes unrea
   expect(hidden).toBe(2)
 })
 
+it("keeps the note on a cut log after an unclosed bracket", () => {
+  const note = "(cut off after 1 MiB, so the newest lines are missing)"
+  const { text } = summaryText(
+    input({
+      logs: [
+        { container: "app", text: `TOKEN: [\nhunter2\n${note}\n`, error: "" },
+      ],
+    }),
+    time,
+  )
+  expect(text).not.toContain("hunter2")
+  expect(text).toContain(`TOKEN: <hidden>\n${note}\n`)
+})
+
 it("distinguishes unreadable events from zero events", () => {
   const none = summaryText(input({ events: [] }), time).text
   expect(none).toContain("- No events were returned.")

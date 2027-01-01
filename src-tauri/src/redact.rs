@@ -171,6 +171,364 @@ fn sets(equals: &str, rest: &str) -> bool {
 /// The length of the value read to decide whether to mask "name: value".
 const JUDGED: usize = 200;
 
+// The rules below cover what value_end leaves visible: the contents of [ ] and { }, and the lines
+// indented below a name. They are the same as in redact.ts. They are found in the text as it was
+// before masking by name and laid over what value_end covers, so nothing it hides becomes visible.
+
+/// A range of the text before masking by name. added marks the ranges found by the rules below.
+#[derive(Clone, Copy)]
+struct Span {
+    start: usize,
+    end: usize,
+    added: bool,
+}
+
+/// A secret-looking name. at is where its match starts, and colon is where the : after the name is.
+/// A name that is not strong cannot be told apart from a word in a sentence.
+struct Named {
+    at: usize,
+    name: usize,
+    value: usize,
+    colon: Option<usize>,
+    strong: bool,
+}
+
+/// Whether the sorted ranges, which do not overlap, contain the position.
+fn covers(spans: &[Span], at: usize) -> bool {
+    let index = spans.partition_point(|span| span.end <= at);
+    spans.get(index).is_some_and(|span| span.start <= at)
+}
+
+/// Sorts and joins overlapping ranges. Ranges that only touch are joined if either is added.
+fn joined(mut spans: Vec<Span>) -> Vec<Span> {
+    spans.sort_by_key(|span| span.start);
+    let mut result: Vec<Span> = Vec::with_capacity(spans.len());
+    for span in spans {
+        match result.last_mut() {
+            Some(last)
+                if span.start < last.end
+                    || (span.start == last.end && (span.added || last.added)) =>
+            {
+                last.end = last.end.max(span.end);
+                last.added |= span.added;
+            }
+            _ => result.push(span),
+        }
+    }
+    result
+}
+
+/// Turns ranges of the masked text, in order, into ranges of the text before masking. hidden is the
+/// ranges already masked in it.
+fn unmasked(hidden: &[Span], found: &[(usize, usize)]) -> Vec<Span> {
+    let mut next = 0;
+    // The lengths of the ranges passed so far, before and after masking.
+    let (mut before, mut after) = (0, 0);
+    let mut convert = |at: usize, end: bool| {
+        while let Some(span) = hidden.get(next) {
+            let start = span.start + after - before;
+            if at < start + HIDDEN.len() {
+                if at > start {
+                    return if end { span.end } else { span.start };
+                }
+                break;
+            }
+            before += span.end - span.start;
+            after += HIDDEN.len();
+            next += 1;
+        }
+        at + before - after
+    };
+    found
+        .iter()
+        .map(|&(start, end)| Span {
+            start: convert(start, false),
+            end: convert(end, true),
+            added: false,
+        })
+        .collect()
+}
+
+/// The position of the bracket that closes the one at from, or the end of the text. Brackets inside
+/// quotes are not counted. A quote ends at a matching quote or at the end of the line.
+fn closing(text: &str, from: usize) -> usize {
+    let bytes = text.as_bytes();
+    let open = bytes[from];
+    let close = if open == b'[' { b']' } else { b'}' };
+    let (mut depth, mut slashes) = (0_usize, 0_usize);
+    // The quote that is open and the number of \ before it.
+    let mut quote: Option<(u8, usize)> = None;
+    for (at, &byte) in bytes.iter().enumerate().skip(from) {
+        if byte == b'\\' {
+            slashes += 1;
+            continue;
+        }
+        if let Some((mark, level)) = quote {
+            let closes = match level {
+                0 => slashes % 2 == 0,
+                level => slashes == level,
+            };
+            if byte == b'\n' || (byte == mark && closes) {
+                quote = None;
+            }
+        } else if byte == b'"'
+            // An apostrophe in a word (can't) does not open a quote.
+            || (byte == b'\''
+                && text[..at]
+                    .chars()
+                    .next_back()
+                    .is_some_and(|before| before.is_whitespace() || "[{(,:=".contains(before)))
+        {
+            quote = Some((byte, slashes));
+        } else if byte == open {
+            depth += 1;
+        } else if byte == close {
+            depth -= 1;
+            if depth == 0 {
+                return at;
+            }
+        }
+        slashes = 0;
+    }
+    text.len()
+}
+
+/// Each line of a log starts with the time, which is not part of the indentation.
+static TIME: LazyLock<Regex> = LazyLock::new(|| {
+    compiled(
+        r"^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]+)?(?:Z|[+-][0-9]{2}:[0-9]{2})(?: |\r?$)",
+    )
+});
+/// After the :, nothing, a comment, or the mark of a YAML block. The comment itself is not read,
+/// because reading it for every name would take time quadratic in the length.
+static OPENS_BLOCK: LazyLock<Regex> =
+    LazyLock::new(|| compiled(r"^[ \t]*(?:[|>][+\-0-9]*[ \t]*)?"));
+static FRAME: LazyLock<Regex> = LazyLock::new(|| compiled(r"^at .*?(?:\(|:[0-9])"));
+
+struct Line {
+    start: usize,
+    end: usize,
+    /// After the time, and after the indentation.
+    content: usize,
+    first: usize,
+}
+
+impl Line {
+    fn at(text: &str, start: usize) -> Self {
+        let end = text[start..]
+            .find('\n')
+            .map_or(text.len(), |newline| start + newline);
+        let content = start + TIME.find(&text[start..end]).map_or(0, |time| time.end());
+        let rest = &text[content..end];
+        let first = content + rest.len() - rest.trim_start_matches([' ', '\t']).len();
+        Self {
+            start,
+            end,
+            content,
+            first,
+        }
+    }
+
+    /// The next line that is not blank.
+    fn after(text: &str, mut end: usize) -> Option<Self> {
+        while end < text.len() {
+            let next = Self::at(text, end + 1);
+            if next.first < next.end && text.as_bytes()[next.first] != b'\r' {
+                return Some(next);
+            }
+            end = next.end;
+        }
+        None
+    }
+}
+
+/// Where what can come before a name that starts its line ends.
+fn lead_end(bytes: &[u8], mut at: usize) -> usize {
+    while let Some(&byte) = bytes.get(at) {
+        let lead = matches!(byte, b' ' | b'\t' | b'"' | b'\'' | b'\\')
+            || (byte == b'-' && matches!(bytes.get(at + 1), Some(b' ' | b'\t')));
+        if !lead {
+            break;
+        }
+        at += 1;
+    }
+    at
+}
+
+/// The ranges to mask in addition to value_end. hidden is what value_end covers, and quoted is the
+/// part of it covered as quoted values, inside which names are not looked at.
+fn blocks(text: &str, mut names: Vec<Named>, hidden: &[Span], quoted: &[Span]) -> Vec<Span> {
+    let bytes = text.as_bytes();
+    let mut found = Vec::new();
+    let added = |start, end| Span {
+        start,
+        end,
+        added: true,
+    };
+    // Names inside a range already found are skipped, so that no part is read again and again.
+    let (mut squared, mut braced, mut indented) = (0, 0, 0);
+    // The line of the name, where its lead ends, whether its start is lost, and the line after it.
+    let mut current: Option<(Line, usize, bool, Option<Option<Line>>)> = None;
+    names.sort_by_key(|named| named.at);
+    for Named {
+        at,
+        name,
+        value,
+        colon,
+        strong,
+    } in names
+    {
+        if covers(quoted, name) {
+            continue;
+        }
+        if current.as_ref().is_none_or(|(line, ..)| at > line.end) {
+            let line = Line::at(
+                text,
+                text[..at].rfind('\n').map_or(0, |newline| newline + 1),
+            );
+            let lead = lead_end(bytes, line.content);
+            // The time or "- " was taken as the value of the line above. Once masked it no longer
+            // reads as one, so it is not treated as one here either.
+            let lost = (line.content > line.start && covers(hidden, line.start))
+                || (bytes.get(line.first) == Some(&b'-') && covers(hidden, line.first));
+            current = Some((line, lead, lost, None));
+        }
+        let Some((line, lead, lost, after)) = current.as_mut() else {
+            continue;
+        };
+        let starts = !*lost && at <= *lead;
+        let closed = match bytes.get(value) {
+            Some(b'[') => Some(&mut squared),
+            Some(b'{') => Some(&mut braced),
+            _ => None,
+        };
+        if let Some(closed) = closed
+            && value >= *closed
+        {
+            let before = text[..at]
+                .trim_end_matches([' ', '\t', '"', '\'', '\\'])
+                .bytes()
+                .next_back();
+            if strong
+                || starts
+                || bytes[value - 1] == b':'
+                || matches!(before, Some(b'{' | b'[' | b','))
+            {
+                *closed = closing(text, value);
+                found.push(added(value, *closed));
+            }
+        }
+        let Some(colon) = colon else {
+            continue;
+        };
+        if colon < indented || colon > line.end || !(strong || starts) {
+            continue;
+        }
+        let Some(opens) = OPENS_BLOCK.find(&text[colon + 1..line.end]) else {
+            continue;
+        };
+        let end = colon + 1 + opens.end();
+        if !matches!(&text[end..line.end], "" | "\r") && bytes[end] != b'#' {
+            continue;
+        }
+        let blank = opens.as_str().trim_start_matches([' ', '\t']);
+        let start = end - blank.len();
+        let written = !matches!(&text[start..line.end], "" | "\r");
+        let marked = !blank.is_empty();
+        let column = match (*lost, starts) {
+            (true, _) => 0,
+            (false, true) => at - line.content,
+            (false, false) => line.first - line.content,
+        };
+        let after = after.get_or_insert_with(|| Line::after(text, line.end));
+        let Some(first) = after else {
+            continue;
+        };
+        // A list can be written at the same column as its name.
+        let below = |next: &Line| {
+            let width = next.first - next.content;
+            let item = !marked
+                && width == column
+                && matches!(
+                    &bytes[next.first..next.end],
+                    [b'-'] | [b'-', b' ' | b'\t' | b'\r', ..]
+                );
+            width > column || item
+        };
+        if !below(first) {
+            continue;
+        }
+        let value = &text[first.first..first.end];
+        // A stack trace after "SomeTokenException:" is not a value.
+        if !written && FRAME.is_match(value) {
+            continue;
+        }
+        // "password": with the value on the next line is left to value_end.
+        if !written
+            && matches!(bytes[at], b'"' | b'\'')
+            && (value.starts_with(['"', '\'', '\\', '[', '{']) || value.starts_with(HIDDEN))
+        {
+            continue;
+        }
+        let mut last = first.end;
+        let mut next = Line::after(text, last);
+        while let Some(line) = next.filter(|line| below(line)) {
+            last = line.end;
+            next = Line::after(text, last);
+        }
+        if bytes[last - 1] == b'\r' {
+            last -= 1;
+        }
+        found.push(added(if written { start } else { first.first }, last));
+        indented = last;
+    }
+    found
+}
+
+/// Finds the secret-looking names for blocks.
+fn secret_names(text: &str) -> Vec<Named> {
+    let mut names = Vec::new();
+    for (index, pattern) in NAMES.iter().enumerate() {
+        let mut from = 0;
+        while let Some(found) = pattern.captures_at(text, from) {
+            let (Some(whole), Some(name)) = (found.get(0), found.get(1)) else {
+                break;
+            };
+            from = whole.end();
+            let rest = &text[from..];
+            if !is_secret_name(name.as_str()) || skipped(index, &found, rest) {
+                continue;
+            }
+            let colon = whole.as_str().rfind(':').map(|colon| whole.start() + colon);
+            names.push(Named {
+                at: whole.start(),
+                name: name.start(),
+                value: from,
+                colon,
+                strong: index != 3 || judged(name.as_str(), rest),
+            });
+        }
+    }
+    names
+}
+
+/// Whether the name does not set the value after it.
+fn skipped(index: usize, found: &Captures, rest: &str) -> bool {
+    // --password = VALUE is left to the last pattern.
+    (index == 0
+        && ["-", "= ", "=\t"]
+            .iter()
+            .any(|start| rest.starts_with(start)))
+        || (index == 5 && !sets(&found[2], rest))
+}
+
+/// Whether "name: value" is masked. Decided from just the start of the value. Reading a value that is
+/// not masked to its end would make time quadratic in the length for token:token:….
+fn judged(name: &str, rest: &str) -> bool {
+    let head = &rest[..rest.floor_char_boundary(JUDGED)];
+    assigns(name, &head[..value_end(head, 0)])
+}
+
 /// Masks secret-looking values in a string.
 pub(crate) fn redact_text(text: &str) -> String {
     let mut shown = without_cut_key(&without_secret_manifest(text));
@@ -195,9 +553,13 @@ pub(crate) fn redact_text(text: &str) -> String {
             }
         })
         .into_owned();
+    let mut spans = Vec::new();
+    let mut quoted = Vec::new();
+    let base = shown.clone();
     for (index, names) in NAMES.iter().enumerate() {
         let mut done = String::with_capacity(shown.len());
         let (mut kept, mut from) = (0, 0);
+        let (mut replaced, mut in_quotes) = (Vec::new(), Vec::new());
         while let Some(found) = names.captures_at(&shown, from) {
             let (Some(whole), Some(name)) = (found.get(0), found.get(1)) else {
                 break;
@@ -207,20 +569,11 @@ pub(crate) fn redact_text(text: &str) -> String {
             let rest = &shown[from..];
             // The end of the value is searched only for names that are masked. Searching always
             // would make time quadratic in the length for one long word such as a=a=a=….
-            if !named
-                // --password = VALUE is left to the last pattern.
-                || (index == 0 && ["-", "= ", "=\t"].iter().any(|start| rest.starts_with(start)))
-                || (index == 5 && !sets(&found[2], rest))
-            {
+            if !named || skipped(index, &found, rest) {
                 continue;
             }
-            if index == 3 {
-                // Decide from just the start of the value. Reading a value that is not masked to
-                // its end would make time quadratic in the length for token:token:….
-                let head = &shown[from..shown.floor_char_boundary(from + JUDGED)];
-                if !assigns(name.as_str(), &head[..value_end(head, 0)]) {
-                    continue;
-                }
+            if index == 3 && !judged(name.as_str(), rest) {
+                continue;
             }
             let end = value_end(&shown, from);
             if end == from {
@@ -228,12 +581,37 @@ pub(crate) fn redact_text(text: &str) -> String {
             }
             done.push_str(&shown[kept..from]);
             done.push_str(HIDDEN);
+            replaced.push((from, end));
+            in_quotes.push(
+                shown[from..end]
+                    .trim_start_matches('\\')
+                    .starts_with(['"', '\'']),
+            );
             (kept, from) = (end, end);
         }
         done.push_str(&shown[kept..]);
         shown = done;
+        let converted = unmasked(&spans, &replaced);
+        quoted.extend(
+            converted
+                .iter()
+                .zip(in_quotes)
+                .filter_map(|(span, inside)| inside.then_some(*span)),
+        );
+        spans.extend(converted);
+        spans = joined(spans);
     }
-    shown
+    let added = blocks(&base, secret_names(&base), &spans, &joined(quoted));
+    spans.extend(added);
+    let mut masked = String::with_capacity(base.len());
+    let mut kept = 0;
+    for span in joined(spans) {
+        masked.push_str(&base[kept..span.start]);
+        masked.push_str(HIDDEN);
+        kept = span.end;
+    }
+    masked.push_str(&base[kept..]);
+    masked
 }
 
 /// Whether "name: value" is a configuration line rather than a reason sentence (failed to get
@@ -488,8 +866,7 @@ mod tests {
         }
     }
 
-    // Not in the shared examples, because running the first three again masks more, and the UI does not
-    // mask the last one.
+    // Not in the shared examples, because running the first three again masks more.
     #[test]
     fn a_spaced_name_does_not_expose_the_secret_after_it() {
         for text in [
@@ -519,6 +896,44 @@ mod tests {
         ] {
             assert_eq!(redact_text(text), shown);
         }
+    }
+
+    // Not in the shared examples, because the UI keeps a lowercase name in the middle of a line.
+    #[test]
+    fn masks_the_contents_below_and_after_a_lowercase_password_in_the_middle_of_a_line() {
+        for (text, shown) in [
+            ("db password: [a, hunter2]", "db password: <hidden>]"),
+            (
+                "wrong password:\n  hunter2\nx: 1",
+                "wrong password:\n  <hidden>\nx: 1",
+            ),
+        ] {
+            assert_eq!(redact_text(text), shown);
+            assert_eq!(redact_text(shown), shown);
+        }
+    }
+
+    #[test]
+    fn many_open_brackets_and_headings_do_not_take_long() {
+        let start = std::time::Instant::now();
+        for part in [
+            "TOKEN: [",
+            "token:[",
+            "{token: [",
+            "[]",
+            "TOKEN: ['",
+            "TOKEN:\n",
+            "TOKEN: # ",
+            "TOKEN: {",
+            "TOKEN: |\n ",
+            "token:\n\n",
+            "Cookie:[",
+        ] {
+            redact_text(&part.repeat(200_000 / part.len()));
+        }
+        // The blank lines after a line with many names are read only once.
+        redact_text(&("TOKEN: # ".repeat(10_000) + &"\n".repeat(100_000)));
+        assert!(start.elapsed().as_secs() < 10, "{:?}", start.elapsed());
     }
 
     #[test]

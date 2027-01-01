@@ -180,5 +180,90 @@
   ["TOKEN_FILE = /var/run/token", "TOKEN_FILE = /var/run/token"],
   ["[ \"$TOKEN\" = \"\" ]", "[ \"$TOKEN\" = \"\" ]"],
   ["c.e.TokenService : Started", "c.e.TokenService : Started"],
-  ["\"token\" == \"x\"", "\"token\" == \"x\""]
+  ["\"token\" == \"x\"", "\"token\" == \"x\""],
+  ["{\"passwords\":[\"hunter2\",\"hunter3\"]}", "{\"passwords\":<hidden>]}"],
+  ["{\"credentials\":{\"stripe\":\"hunter2\"}}", "{\"credentials\":<hidden>}}"],
+  ["DB_TOKENS: [hunter2, hunter3]", "DB_TOKENS: <hidden>]"],
+  ["DB_PASSWORD: |-\n  hunter2\nx: 1", "DB_PASSWORD: <hidden>\nx: 1"],
+  ["DB_PASSWORD:\n  hunter2\nx: 1", "DB_PASSWORD:\n  <hidden>\nx: 1"],
+  ["credentials:\n- hunter2\nx: 1", "credentials:\n<hidden>\nx: 1"],
+  [
+    "map[Authorization:[Basic dXNlcjpwYXNz] Cookie:[sid=hunter2]]",
+    "map[Authorization:<hidden>] Cookie:<hidden>"
+  ],
+  [
+    "db:\n  DB_PASSWORD: |\n    hunter2\n  x: 1",
+    "db:\n  DB_PASSWORD: <hidden>\n  x: 1"
+  ],
+  ["  DB_PASSWORD:\n    hunter2\nx: 1", "  DB_PASSWORD:\n    <hidden>\nx: 1"],
+  ["TOKEN=[abc]|DB_PASSWORD: hunter2", "TOKEN=<hidden>]|DB_PASSWORD: <hidden>"],
+  ["TOKEN={abc}|DB_PASSWORD=hunter2", "TOKEN=<hidden>}|DB_PASSWORD=<hidden>"],
+  ["TOKEN=[]PASSWORD=hunter2", "TOKEN=<hidden>]PASSWORD=<hidden>"],
+  ["TOKEN={x}password=\"hunter2\"", "TOKEN=<hidden>}password=<hidden>"],
+  [
+    "TOKEN=[a]|https://app:hunter2@db/x",
+    "TOKEN=<hidden>]|https://app:<hidden>@db/x"
+  ],
+  [
+    "2026-12-01T00:00:00Z DB_PASSWORD: |-\n2026-12-01T00:00:00Z   hunter2\n2026-12-01T00:00:00Z x: 1",
+    "2026-12-01T00:00:00Z DB_PASSWORD: <hidden>\n2026-12-01T00:00:00Z x: 1"
+  ],
+  [
+    "2026-12-01T09:00:00.123456+09:00 DB_PASSWORD:\n2026-12-01T09:00:00.123456+09:00   hunter2\n2026-12-01T09:00:00.123456+09:00 x: 1",
+    "2026-12-01T09:00:00.123456+09:00 DB_PASSWORD:\n2026-12-01T09:00:00.123456+09:00   <hidden>\n2026-12-01T09:00:00.123456+09:00 x: 1"
+  ],
+  [
+    "Unexpected token: { at 3\nnext line",
+    "Unexpected token: { at 3\nnext line"
+  ],
+  [
+    "INVALID_TOKEN:\n    at com.example.Auth.check(Auth.java:1)\n    at com.example.Main.run(Main.java:2)",
+    "INVALID_TOKEN:\n    at com.example.Auth.check(Auth.java:1)\n    at com.example.Main.run(Main.java:2)"
+  ],
+  [
+    "DB_PASSWORD: >+2\n  hunter2\n  hunter3\nx: 1",
+    "DB_PASSWORD: <hidden>\nx: 1"
+  ],
+  ["DB_PASSWORD: |\r\n  hunter2\r\nx: 1", "DB_PASSWORD: <hidden>\r\nx: 1"],
+  [
+    "DB_PASSWORD: |\n  hunter2\n\n  hunter3\n\nx: 1",
+    "DB_PASSWORD: <hidden>\n\nx: 1"
+  ],
+  ["DB_PASSWORD: # set below\n  hunter2\nx: 1", "DB_PASSWORD: <hidden>\nx: 1"],
+  [
+    "- password: |\n    hunter2\n  user: bob",
+    "- password: <hidden>\n  user: bob"
+  ],
+  ["TOKENS: [\"a]b\", \"hunter2\"] ok", "TOKENS: <hidden>] ok"],
+  [
+    "{\"msg\":\"{\\\"passwords\\\":[\\\"a]b\\\",\\\"hunter2\\\"]}\",\"n\":1}",
+    "{\"msg\":\"{\\\"passwords\\\":<hidden>]}\",\"n\":1}"
+  ],
+  ["TOKEN: [hunter2,\nhunter3", "TOKEN: <hidden>"],
+  ["PASSWORD=[a]bc", "PASSWORD=<hidden>]bc"],
+  ["TOKEN = PASSWORD: [a, hunter2]", "TOKEN = <hidden> <hidden>]"],
+  [
+    "2026-12-01T00:00:00Z \"password\": \n2026-12-01T00:00:00Z - hunter2",
+    "2026-12-01T00:00:00Z \"password\": \n<hidden> <hidden>"
+  ],
+  [
+    "{\"password\":\n  \"hunter2\",\n  \"user\": \"bob\"}",
+    "{\"password\":\n  <hidden>,\n  \"user\": \"bob\"}"
+  ],
+  [
+    "Authorization:[Basic hunter2] Accept:[*/*]",
+    "Authorization:<hidden>] Accept:[*/*]"
+  ],
+  ["DB_PASSWORD: |-\n  hunter2", "DB_PASSWORD: <hidden>"],
+  ["DB_PASSWORD:\n  hunter2", "DB_PASSWORD:\n  <hidden>"],
+  [
+    "map[Authorization:[Basic dXNl...] Cookie:[sid=hunter2]]",
+    "map[Authorization:<hidden>] Cookie:<hidden>"
+  ],
+  [
+    "--token\n2026-12-01T00:00:00Z   DB_PASSWORD:\n2026-12-01T00:00:00Z  hunter2",
+    "--token\n<hidden>   DB_PASSWORD:\n2026-12-01T00:00:00Z  <hidden>"
+  ],
+  ["failed to get token:\n  retrying", "failed to get token:\n  retrying"],
+  ["PASSWORD=\"x TOKEN: [\" ok", "PASSWORD=<hidden> ok"]
 ]

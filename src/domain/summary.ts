@@ -56,6 +56,10 @@ const hiddenIn = (value: string) => value.split(HIDDEN_VALUE).length - 1
 
 export const LOG_LINES = 100
 
+// The note that the log reader appends to a cut log (LOG_CUT_NOTE in cluster.rs).
+const LOG_CUT_NOTE =
+  "\n(cut off after 1 MiB, so the newest lines are missing)\n"
+
 // The summary body and the number of masked values. time turns API times (RFC 3339) into a form
 // with time zone.
 export function summaryText(
@@ -74,6 +78,11 @@ export function summaryText(
   const manifest = redactObject(editableManifest(object), "secret").object
   const { containers, conditions } = overviewOf(manifest, time)
   const clean = (value: string) => redactText(value).text
+  // The note is left out while masking, so that an unclosed bracket does not mask it.
+  const cleanLog = (value: string) =>
+    value.endsWith(LOG_CUT_NOTE)
+      ? clean(value.slice(0, -LOG_CUT_NOTE.length)) + LOG_CUT_NOTE
+      : clean(value)
   const at = (value: number) => time(new Date(value).toISOString())
   const sections = [
     `## ${refLabel(target)}${target.namespace ? ` in ${target.namespace}` : ""}`,
@@ -174,7 +183,7 @@ export function summaryText(
         ? `- Could not read: ${clean(log.error)}`
         : log.text === ""
           ? "- No log lines"
-          : fenced(clean(log.text)),
+          : fenced(cleanLog(log.text)),
     )
   const result = `${sections.join("\n\n")}\n`
   return { text: result, hidden: hiddenIn(result) }

@@ -3,7 +3,11 @@
 // this must always say that others may remain.
 import { isRecord } from "@/domain/json"
 import { LAST_APPLIED, maskSecretValues } from "@/domain/manifest"
-import { HIDDEN_VALUE, isSecretName } from "@/domain/secret-values"
+import {
+  HIDDEN_VALUE,
+  isSecretHeader,
+  isSecretName,
+} from "@/domain/secret-values"
 
 // The value after a secret-looking name. A quoted value runs until the quote closes (or to the end
 // of the line if it does not). The first is a value wrapped in \", as in JSON inside a JSON string.
@@ -77,6 +81,272 @@ const NAMES: readonly RegExp[] = [
   /(?<![\w.-])[.-]*(?<name>\w[\w.-]*)(?:[ \t]+=(?![=>~])[ \t]*|=[ \t]+(?![\w.-]+=\\*["']?[^=\s"'&,;}\]\\]))/g,
 ]
 
+// The rules below cover what VALUE leaves visible: the contents of [ ] and { }, and the lines
+// indented below a name. They are found in the text as it was before masking by name and laid over
+// what VALUE covers, so nothing that VALUE hides becomes visible.
+
+// A range of the text before masking by name. added marks the ranges found by the rules below.
+interface Span {
+  start: number
+  end: number
+  added?: boolean
+}
+
+// A secret-looking name. at is where its match starts, and colon is -1 unless : follows the name.
+// A name that is not strong cannot be told apart from a word in a sentence.
+interface Named {
+  at: number
+  name: number
+  value: number
+  colon: number
+  strong: boolean
+}
+
+// Whether the sorted ranges, which do not overlap, contain the position.
+function covers(spans: readonly Span[], at: number): boolean {
+  let low = 0
+  let high = spans.length
+  while (low < high) {
+    const middle = (low + high) >> 1
+    if (spans[middle].end <= at) low = middle + 1
+    else high = middle
+  }
+  return low < spans.length && spans[low].start <= at
+}
+
+// Sorts and joins overlapping ranges. Ranges that only touch are joined if either is added.
+function joined(spans: Span[]): Span[] {
+  const result: Span[] = []
+  for (const span of spans.sort((a, b) => a.start - b.start)) {
+    const last = result.at(-1)
+    if (
+      last &&
+      (span.start < last.end ||
+        (span.start === last.end && (span.added || last.added)))
+    ) {
+      last.end = Math.max(last.end, span.end)
+      last.added ||= span.added
+    } else result.push({ ...span })
+  }
+  return result
+}
+
+// Turns ranges of the masked text, in order, into ranges of the text before masking. hidden is the
+// ranges already masked in it.
+function unmasked(hidden: readonly Span[], found: readonly Span[]): Span[] {
+  let next = 0
+  // How much longer the text before masking is, up to the position being converted.
+  let longer = 0
+  const convert = (at: number, side: "start" | "end") => {
+    for (; next < hidden.length; next++) {
+      const span = hidden[next]
+      const start = span.start - longer
+      if (at < start + HIDDEN_VALUE.length)
+        return at > start ? span[side] : at + longer
+      longer += span.end - span.start - HIDDEN_VALUE.length
+    }
+    return at + longer
+  }
+  return found.map(({ start, end }) => ({
+    start: convert(start, "start"),
+    end: convert(end, "end"),
+  }))
+}
+
+// The position of the bracket that closes the one at from, or the end of the text. Brackets inside
+// quotes are not counted. A quote ends at a matching quote or at the end of the line.
+function closing(text: string, from: number): number {
+  const open = text[from]
+  const close = open === "[" ? "]" : "}"
+  let depth = 0
+  let slashes = 0
+  let quote = ""
+  let level = 0
+  for (let at = from; at < text.length; at++) {
+    const char = text[at]
+    if (char === "\\") {
+      slashes += 1
+      continue
+    }
+    if (quote) {
+      if (
+        char === "\n" ||
+        (char === quote &&
+          (level === 0 ? slashes % 2 === 0 : slashes === level))
+      )
+        quote = ""
+    } else if (
+      char === '"' ||
+      // An apostrophe in a word (can't) does not open a quote.
+      (char === "'" && /[\s[{(,:=]/.test(text[at - 1] ?? ""))
+    ) {
+      quote = char
+      level = slashes
+    } else if (char === open) depth += 1
+    else if (char === close && --depth === 0) return at
+    slashes = 0
+  }
+  return text.length
+}
+
+// Each line of a log starts with the time, which is not part of the indentation.
+const TIME =
+  /\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?(?:Z|[+-]\d\d:\d\d)(?: |(?=\r?\n|\r?$))/y
+const INDENT = /[ \t]*/y
+// What can come before a name that starts its line.
+const LEAD = /(?:[ \t"'\\]|-(?=[ \t]))*/y
+// After the :, nothing, a comment, or the mark of a YAML block. The comment itself is not read,
+// because reading it for every name would take time quadratic in the length.
+const OPENS_BLOCK = /[ \t]*(?=(?:[|>][+\-\d]*[ \t]*)?(?:#|\r?\n|\r?$))/y
+const ITEM = /-(?=[ \t\r\n]|$)/y
+const FRAME = /at [^\n]*?(?:\(|:\d)/y
+const NEXT_VALUE = /["'\\[{]|<hidden>/y
+
+const matchEnd = (pattern: RegExp, text: string, at: number) => {
+  pattern.lastIndex = at
+  return pattern.test(text) ? pattern.lastIndex : -1
+}
+
+interface Line {
+  start: number
+  end: number
+  // After the time, and after the indentation.
+  content: number
+  first: number
+}
+
+function lineAt(text: string, start: number): Line {
+  const newline = text.indexOf("\n", start)
+  const content = Math.max(start, matchEnd(TIME, text, start))
+  return {
+    start,
+    end: newline < 0 ? text.length : newline,
+    content,
+    first: matchEnd(INDENT, text, content),
+  }
+}
+
+// The next line that is not blank.
+function lineAfter(text: string, line: Line): Line | null {
+  for (let end = line.end; end < text.length; ) {
+    const next = lineAt(text, end + 1)
+    if (next.first < next.end && text[next.first] !== "\r") return next
+    end = next.end
+  }
+  return null
+}
+
+// The ranges to mask in addition to VALUE. hidden is what VALUE covers, and quoted is the part of it
+// covered as quoted values, inside which names are not looked at.
+function blocks(
+  text: string,
+  names: Named[],
+  hidden: readonly Span[],
+  quoted: readonly Span[],
+): Span[] {
+  const found: Span[] = []
+  // Names inside a range already found are skipped, so that no part is read again and again.
+  const closedUntil = { "[": 0, "{": 0 }
+  let indentedUntil = 0
+  let line: Line | undefined
+  let lead = 0
+  let lost = false
+  let after: Line | null | undefined
+  for (const { at, name, value, colon, strong } of names.sort(
+    (a, b) => a.at - b.at,
+  )) {
+    if (covers(quoted, name)) continue
+    if (!line || at > line.end) {
+      line = lineAt(text, text.lastIndexOf("\n", at - 1) + 1)
+      lead = matchEnd(LEAD, text, line.content)
+      // The time or "- " was taken as the value of the line above. Once masked it no longer reads
+      // as one, so it is not treated as one here either.
+      lost =
+        (line.content > line.start && covers(hidden, line.start)) ||
+        (text[line.first] === "-" && covers(hidden, line.first))
+      after = undefined
+    }
+    const starts = !lost && at <= lead
+    const open = text[value]
+    if ((open === "[" || open === "{") && value >= closedUntil[open]) {
+      let before = at - 1
+      while (before >= 0 && ` \t"'\\`.includes(text[before])) before -= 1
+      if (
+        strong ||
+        starts ||
+        text[value - 1] === ":" ||
+        "{[,".includes(text[before] || " ")
+      ) {
+        const end = closing(text, value)
+        found.push({ start: value, end, added: true })
+        closedUntil[open] = end
+      }
+    }
+    if (colon < indentedUntil || colon > line.end || !(strong || starts))
+      continue
+    const start = matchEnd(OPENS_BLOCK, text, colon + 1)
+    if (start < 0) continue
+    const written = !/^(?:\r?\n|\r?$)/.test(text.slice(start, start + 2))
+    const marked = text[start] === "|" || text[start] === ">"
+    const column = lost
+      ? 0
+      : starts
+        ? at - line.content
+        : line.first - line.content
+    if (after === undefined) after = lineAfter(text, line)
+    let last: Line | null = null
+    for (let next = after; next; next = lineAfter(text, next)) {
+      const width = next.first - next.content
+      // A list can be written at the same column as its name.
+      const item =
+        !marked && width === column && matchEnd(ITEM, text, next.first) >= 0
+      if (width <= column && !item) break
+      last = next
+    }
+    if (!after || !last) continue
+    // A stack trace after "SomeTokenException:" is not a value.
+    if (!written && matchEnd(FRAME, text, after.first) >= 0) continue
+    // "password": with the value on the next line is left to VALUE.
+    if (
+      !written &&
+      `"'`.includes(text[at]) &&
+      matchEnd(NEXT_VALUE, text, after.first) >= 0
+    )
+      continue
+    const end = text[last.end - 1] === "\r" ? last.end - 1 : last.end
+    found.push({ start: written ? start : after.first, end, added: true })
+    indentedUntil = end
+  }
+  return found
+}
+
+// Finds the secret-looking names for blocks.
+function secretNames(text: string): Named[] {
+  const names: Named[] = []
+  for (const pattern of NAMES) {
+    const find = new RegExp(pattern)
+    for (let found = find.exec(text); found; found = find.exec(text)) {
+      const name = found.groups?.name ?? ""
+      const separator = found[0].lastIndexOf(":")
+      // Headers that the UI does not mask by name are looked at only for these rules.
+      if (!isSecretName(name) && !(separator >= 0 && isSecretHeader(name)))
+        continue
+      const value = find.lastIndex
+      names.push({
+        at: found.index,
+        name: found.index + found[0].indexOf(name),
+        value,
+        colon: separator < 0 ? -1 : found.index + separator,
+        strong:
+          isSecretName(name) &&
+          (pattern !== WORDS ||
+            LONG_KEY.test(text.slice(value, value + JUDGED))),
+      })
+    }
+  }
+  return names
+}
+
 // Masks secret-looking values in a string. hidden is the number masked.
 export function redactText(text: string): { text: string; hidden: number } {
   let hidden = 0
@@ -88,11 +358,16 @@ export function redactText(text: string): { text: string; hidden: number } {
       if (whole !== covered) hidden += 1
       return covered
     })
+  const base = result
+  let spans: Span[] = []
+  const quoted: Span[] = []
   for (const pattern of NAMES) {
     const find = new RegExp(pattern)
     const value = new RegExp(VALUE)
     let done = ""
     let from = 0
+    const replaced: Span[] = []
+    const inQuotes: boolean[] = []
     // Values of names that do not look secret are not skipped. A value can contain a secret-looking
     // name (msg="password=…").
     for (let found = find.exec(result); found; found = find.exec(result)) {
@@ -106,14 +381,26 @@ export function redactText(text: string): { text: string; hidden: number } {
       value.lastIndex = find.lastIndex
       const covered = value.exec(result)
       if (!covered) continue
-      if (covered[0] !== HIDDEN_VALUE) hidden += 1
+      replaced.push({ start, end: value.lastIndex })
+      inQuotes.push(/^\\*["']/.test(covered[0]))
       done += result.slice(from, find.lastIndex) + HIDDEN_VALUE
       from = value.lastIndex
       find.lastIndex = from
     }
     result = done + result.slice(from)
+    const converted = unmasked(spans, replaced)
+    quoted.push(...converted.filter((_, index) => inQuotes[index]))
+    spans = joined([...spans, ...converted])
   }
-  return { text: result, hidden }
+  const added = blocks(base, secretNames(base), spans, joined(quoted))
+  let shown = ""
+  let kept = 0
+  for (const { start, end } of joined([...spans, ...added])) {
+    if (base.slice(start, end) !== HIDDEN_VALUE) hidden += 1
+    shown += base.slice(kept, start) + HIDDEN_VALUE
+    kept = end
+  }
+  return { text: shown + base.slice(kept), hidden }
 }
 
 // Makes a copy of a resource with secret-looking values masked. The original is not changed. env
