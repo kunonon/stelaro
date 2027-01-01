@@ -306,9 +306,11 @@ function blocks(
     if (!after || !last) continue
     // A stack trace after "SomeTokenException:" is not a value.
     if (!written && matchEnd(FRAME, text, after.first) >= 0) continue
-    // "password": with the value on the next line is left to VALUE.
+    // "password": with the value on the next line is left to VALUE. Not when that line starts with
+    // the time, which VALUE would take as the value.
     if (
       !written &&
+      after.content === after.start &&
       `"'`.includes(text[at]) &&
       matchEnd(NEXT_VALUE, text, after.first) >= 0
     )

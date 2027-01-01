@@ -463,8 +463,10 @@ fn blocks(text: &str, mut names: Vec<Named>, hidden: &[Span], quoted: &[Span]) -
         if !written && FRAME.is_match(value) {
             continue;
         }
-        // "password": with the value on the next line is left to value_end.
+        // "password": with the value on the next line is left to value_end. Not when that line
+        // starts with the time, which value_end would take as the value.
         if !written
+            && first.content == first.start
             && matches!(bytes[at], b'"' | b'\'')
             && (value.starts_with(['"', '\'', '\\', '[', '{']) || value.starts_with(HIDDEN))
         {
@@ -485,10 +487,15 @@ fn blocks(text: &str, mut names: Vec<Named>, hidden: &[Span], quoted: &[Span]) -
     found
 }
 
+/// PASSWORD: VALUE for blocks. Unlike the one in NAMES, the name can start with a digit, as in
+/// redact.ts (2fa_token).
+static WORDS: LazyLock<Regex> = LazyLock::new(|| compiled(r"([0-9A-Za-z_][0-9A-Za-z_.-]*):[ \t]*"));
+
 /// Finds the secret-looking names for blocks.
 fn secret_names(text: &str) -> Vec<Named> {
     let mut names = Vec::new();
     for (index, pattern) in NAMES.iter().enumerate() {
+        let pattern = if index == 3 { &WORDS } else { pattern };
         let mut from = 0;
         while let Some(found) = pattern.captures_at(text, from) {
             let (Some(whole), Some(name)) = (found.get(0), found.get(1)) else {
@@ -500,8 +507,14 @@ fn secret_names(text: &str) -> Vec<Named> {
                 continue;
             }
             let colon = whole.as_str().rfind(':').map(|colon| whole.start() + colon);
+            // As in redact.ts, the - and . before a bare name are part of the match, so that
+            // "--token:" starts its line.
+            let at = match index {
+                1 | 3 | 5 => text[..whole.start()].trim_end_matches(['-', '.']).len(),
+                _ => whole.start(),
+            };
             names.push(Named {
-                at: whole.start(),
+                at,
                 name: name.start(),
                 value: from,
                 colon,

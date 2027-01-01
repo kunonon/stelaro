@@ -265,5 +265,26 @@
     "--token\n<hidden>   DB_PASSWORD:\n2026-12-01T00:00:00Z  <hidden>"
   ],
   ["failed to get token:\n  retrying", "failed to get token:\n  retrying"],
-  ["PASSWORD=\"x TOKEN: [\" ok", "PASSWORD=<hidden> ok"]
+  ["PASSWORD=\"x TOKEN: [\" ok", "PASSWORD=<hidden> ok"],
+  [
+    "2026-12-01T00:00:00Z \"password\":\n2026-12-01T00:00:00Z   \"hunter2\"\n2026-12-01T00:00:00Z x: 1",
+    "2026-12-01T00:00:00Z \"password\":\n<hidden>   <hidden>\n2026-12-01T00:00:00Z x: 1"
+  ],
+  [
+    "2026-12-01T00:00:00Z \"credentials\":\n2026-12-01T00:00:00Z   {\"stripe\": \"hunter2\"}\n2026-12-01T00:00:00Z x: 1",
+    "2026-12-01T00:00:00Z \"credentials\":\n<hidden>   <hidden>\n2026-12-01T00:00:00Z x: 1"
+  ],
+  [
+    "2026-12-01T00:00:00Z \"passwords\":\n2026-12-01T00:00:00Z   [\n2026-12-01T00:00:00Z     \"hunter2\",\n2026-12-01T00:00:00Z     \"hunter3\"\n2026-12-01T00:00:00Z   ]\n2026-12-01T00:00:00Z x: 1",
+    "2026-12-01T00:00:00Z \"passwords\":\n<hidden>   <hidden>\n2026-12-01T00:00:00Z x: 1"
+  ],
+  [
+    "2026-12-01T00:00:00Z \"password\":\n2026-12-01T00:00:00Z   \\\"hunter2\\\"\n2026-12-01T00:00:00Z x: 1",
+    "2026-12-01T00:00:00Z \"password\":\n<hidden>   <hidden>\n2026-12-01T00:00:00Z x: 1"
+  ],
+  ["--token: [abc, hunter2]", "--token: <hidden>]"],
+  ["--credentials: [abc, hunter2]", "--credentials: <hidden>]"],
+  ["--token:\n  hunter2\nx: 1", "--token:\n  <hidden>\nx: 1"],
+  [".token: {a: hunter2}", ".token: <hidden>}"],
+  ["2fa_token: [abc, hunter2]", "2fa_token: <hidden>]"]
 ]
