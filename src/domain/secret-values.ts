@@ -25,7 +25,7 @@ export const isSecretName = (name: string): boolean =>
 export const isSecretText = (value: string): boolean =>
   /:\/\/[^/?# ]*:[^/?# ]*@/.test(value)
 
-const isSecretHeader = (name: string) =>
+export const isSecretHeader = (name: string) =>
   /^(proxy-)?authorization$|^(set-)?cookie$/i.test(name) || isSecretName(name)
 
 // A list of items with values (environment variables, or HTTP headers of probes and lifecycle). at

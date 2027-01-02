@@ -213,4 +213,35 @@ it("masks all Secret values, and only secret-looking ones in a ConfigMap", () =>
 // passes on).
 it("produces the same results for the examples shared with Rust", () => {
   expect(cases.map(([text]) => [text, redactText(text).text])).toEqual(cases)
+  expect(cases.map(([text, shown]) => [text, redactText(shown).text])).toEqual(
+    cases,
+  )
+})
+
+it("reads the blank lines after a line with many names only once", () => {
+  const text = "TOKEN: # ".repeat(10_000) + "\n".repeat(100_000)
+  const start = performance.now()
+  redactText(text)
+  expect(performance.now() - start).toBeLessThan(2000)
+})
+
+// The limit is loose for the slow macOS runners. Quadratic time would take far longer.
+it.each([
+  "TOKEN: [",
+  "token:[",
+  "{token: [",
+  "[]",
+  "TOKEN: ['",
+  "TOKEN:\n",
+  "TOKEN: # ",
+  "TOKEN: {",
+  "TOKEN: |\n ",
+  "token:\n\n",
+  '"token":\n "a": ',
+  '"token":\n ["a"], ',
+])("finishes quickly for many repeated %j", (part) => {
+  const text = part.repeat(Math.ceil(200_000 / part.length))
+  const start = performance.now()
+  redactText(text)
+  expect(performance.now() - start).toBeLessThan(2000)
 })

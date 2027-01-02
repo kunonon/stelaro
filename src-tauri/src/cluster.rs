@@ -2208,7 +2208,8 @@ pub async fn log_chunks(
 /// Upper limit on the size of the log tail written into the summary. A size at which the UI does
 /// not freeze even with long lines.
 const LOG_EXCERPT_BYTES: i64 = 1024 * 1024;
-/// Text that log_tail appends after text cut at the limit.
+/// Text that log_tail appends after text cut at the limit. summary.ts in the UI has the same text,
+/// to leave it out while masking.
 pub(crate) const LOG_CUT_NOTE: &str = "\n(cut off after 1 MiB, so the newest lines are missing)\n";
 
 /// Reads the last lines lines of a container log just once. Each line is prefixed with a timestamp.

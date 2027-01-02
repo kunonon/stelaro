@@ -183,7 +183,7 @@ What is masked (the same at any depth, including kinds that contain other resour
 
 - All Secret values and annotations. A Secret body written as YAML or JSON inside a string is masked by masking the whole string.
 - Annotations that copy the applied manifest, such as `last-applied-configuration` (regardless of kind).
-- Values recognizable as secrets by name or shape (`DB_PASSWORD`, `AccountKey`, `--token`, JWTs, private keys, `ghp_…`, passwords and tokens in URLs, `Cookie` and `X-Auth-Token` headers, and so on).
+- Values recognizable as secrets by name or shape (`DB_PASSWORD`, `AccountKey`, `--token`, JWTs, private keys, `ghp_…`, passwords and tokens in URLs, `Cookie` and `X-Auth-Token` headers, and so on). When the value of such a name starts with `[` or `{`, everything up to the matching bracket is masked, and so are the lines indented below a name with no value on its line or with `|` or `>`.
 - ConfigMap values, and values written directly into environment variables (`env`, `envVars`, `extraEnv`, `environment`, and so on). Selecting "ConfigMap and environment variable values" hands them over, but values that look like secrets, `binaryData`, and Helm release records stay masked.
 - The last message of a terminated container (`terminated.message`). It can contain the tail of the log, so it is handed over only when "Pod logs" is selected.
 
