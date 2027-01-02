@@ -1,9 +1,10 @@
 //! Following Pod logs (kubectl logs -f) and reading the previous run's log (kubectl logs
-//! --previous). If communication is lost, re-reads from the time of the last line sent, skips the
-//! lines already sent and sends the continuation. If the container restarted, sends a divider and
+//! --previous). If communication is lost, re-reads from shortly before the newest line sent, skips
+//! the lines already sent and sends the rest. If the container restarted, sends a divider and
 //! reads from the start of the next run. It does not change the cluster, so it can be used while
 //! readonly.
 
+use std::collections::BTreeMap;
 use std::future::Future;
 use std::time::Duration;
 
@@ -556,12 +557,121 @@ pub(crate) fn ended_run(ends: &[EndedRun], run: Option<&str>) -> Option<EndedRun
         .cloned()
 }
 
-/// Time of the last line sent and how many lines with that time were sent. Used to skip sent lines
-/// when re-reading.
+/// Time of the last line sent and how many lines with that time were sent. Used to find that line
+/// in the previous run's log, and to tell whether the lines sent reach the start of a run. It is
+/// not necessarily the newest time sent; re-reading while following uses Sent.
 #[derive(Debug, Clone, Copy, PartialEq)]
 struct Mark {
     time: Timestamp,
     count: usize,
+}
+
+/// The lines sent that re-reading can deliver again: how many were sent with each time, from
+/// reread_since of the newest time. Standard output and standard error lines can arrive out of time
+/// order, so neither the time of the last line nor a single count tells which lines were sent.
+#[derive(Debug, Clone, Default)]
+struct Sent {
+    counts: BTreeMap<Timestamp, usize>,
+    /// Time and text of the first line sent, while it is within the range. Not replaced by a later
+    /// line once it is gone.
+    first: Option<(Timestamp, String)>,
+}
+
+impl Sent {
+    fn newest(&self) -> Option<Timestamp> {
+        self.counts.last_key_value().map(|(time, _)| *time)
+    }
+
+    fn record(&mut self, time: Timestamp, text: &str) {
+        let since = reread_since(self.newest().map_or(time, |newest| newest.max(time)));
+        if self.counts.is_empty() {
+            self.first = Some((time, text.to_owned()));
+        }
+        *self.counts.entry(time).or_default() += 1;
+        // Re-reading does not reach the lines before since, including this one if the node's clock
+        // was set back. Keeping them would grow the record without limit.
+        while let Some(oldest) = self.counts.first_entry()
+            && *oldest.key() < since
+        {
+            oldest.remove();
+        }
+        self.first.take_if(|(first, _)| *first < since);
+    }
+
+    /// Forgets the lines before the next run started. Lines at or after it are kept, because a late
+    /// Pod status can let lines of the next run be sent before the restart is noticed. Nothing is
+    /// forgotten if the start time is unknown.
+    fn forget_before(&mut self, started: Option<Timestamp>) {
+        if let Some(started) = started {
+            self.counts.retain(|time, _| *time >= started);
+            self.first.take_if(|(first, _)| *first < started);
+        }
+    }
+
+    /// Where to open the followed log, and what to match the delivered lines against. start is
+    /// used when there is nothing to re-read.
+    fn reopen(&self, start: LogFrom) -> (LogFrom, Option<Resent>) {
+        match self.newest() {
+            Some(newest) => {
+                let since = reread_since(newest);
+                let resent = Resent {
+                    since,
+                    left: self.clone(),
+                    met: false,
+                };
+                (LogFrom::After(since), Some(resent))
+            }
+            None => (start, None),
+        }
+    }
+}
+
+/// Where re-reading starts: 1 second before the second of the newest line sent, so that lines that
+/// are slightly out of order are delivered again.
+fn reread_since(newest: Timestamp) -> Timestamp {
+    // Below the lower limit of time, use the limit.
+    Timestamp::from_second(newest.as_second().saturating_sub(1)).unwrap_or(Timestamp::MIN)
+}
+
+/// Matching of one re-read stream against the lines sent before it was opened.
+struct Resent {
+    /// The position opened.
+    since: Timestamp,
+    /// A copy of Sent, whose counts are reduced as the lines are delivered again.
+    left: Sent,
+    /// A line sent before has been delivered. Until then, the lines delivered are older ones that
+    /// were never shown (the first read is cut by line count).
+    met: bool,
+}
+
+impl Resent {
+    /// Whether a delivered line is not to be sent: it was sent before, or it comes before the
+    /// lines sent.
+    fn skips(&mut self, time: Timestamp, text: &str) -> bool {
+        if time < self.since {
+            return true;
+        }
+        if !self.met {
+            self.met = match &self.left.first {
+                // A line that was never shown can have the same time as the first line sent.
+                Some((first, line)) if *first == time => line == text,
+                _ => {
+                    self.left.counts.contains_key(&time)
+                        || self.left.newest().is_none_or(|newest| time > newest)
+                }
+            };
+            if !self.met {
+                return true;
+            }
+        }
+        match self.left.counts.get_mut(&time) {
+            Some(left) if *left > 0 => {
+                *left -= 1;
+                true
+            }
+            _ => false,
+        }
+    }
 }
 
 /// Why the container status is read to decide what to do next.
@@ -592,7 +702,7 @@ enum Next {
 }
 
 /// Follows the log and passes notices to send. If send returns false (the UI closed), stop. If
-/// communication is lost, reconnect and send from the continuation of the last line sent. If it
+/// communication is lost, reconnect and send the lines not sent yet. If it
 /// restarted, send a divider and send from the start of the next run. While waiting for the
 /// container to start, re-read the status at intervals. Ends when the container stops and will not
 /// restart, or the Pod disappears.
@@ -632,6 +742,8 @@ async fn follow_at(pace: Pace, mut source: impl Source, mut send: impl FnMut(Log
     // status late, a stream opened meaning to read the previous run can belong to the next run, and
     // the sent lines may already be lines of the next run.
     let mut mark: Option<Mark> = None;
+    // The lines sent that a re-read can deliver again.
+    let mut sent = Sent::default();
     // The mark at each time a stream was opened since starting to read the remembered run (oldest
     // first; the same value is not added consecutively). When a restart is noticed, these are
     // candidates for finding the last line sent within the previous run's log. ponytail: not
@@ -669,7 +781,8 @@ async fn follow_at(pace: Pace, mut source: impl Source, mut send: impl FnMut(Log
     loop {
         next = match next {
             Next::Open => {
-                let open = source.open(open_from(start, mark));
+                let (from, mut resent) = sent.reopen(start);
+                let open = source.open(from);
                 // A 404 after it was opened once means the Pod disappeared while reconnecting, and
                 // is not a failure. Mark it as expected so that it is not red in the Operation Log
                 // either. A 404 on the first open remains a failure.
@@ -757,6 +870,7 @@ async fn follow_at(pace: Pace, mut source: impl Source, mut send: impl FnMut(Log
                                     None => missed = true,
                                 }
                                 let before = run_before(&now, run.as_deref(), restarts);
+                                sent.forget_before(now.started);
                                 restarts = now.restarts;
                                 run = now.run;
                                 start = now.started.map_or(LogFrom::Tail, LogFrom::Start);
@@ -785,8 +899,6 @@ async fn follow_at(pace: Pace, mut source: impl Source, mut send: impl FnMut(Log
                         if opens.last() != Some(&mark) {
                             opens.push(mark);
                         }
-                        // Sent lines to skip when re-reading.
-                        let mut skip = mark;
                         // Which run the opened stream belongs to is not determined by the status at
                         // the time of opening (the kubelet writes the status late). When silent,
                         // the status is read on Idle, but it is not read while lines keep arriving,
@@ -801,7 +913,9 @@ async fn follow_at(pace: Pace, mut source: impl Source, mut send: impl FnMut(Log
                                 Ok(None) => break Cut::Closed,
                                 Ok(Some(chunk)) => chunk,
                             };
-                            let (lines, error) = split_chunk(chunk, &mut skip, &mut mark);
+                            let (lines, error) = split_chunk(chunk, |line| {
+                                take_followed(line, &mut resent, &mut sent, &mut mark)
+                            });
                             if !lines.is_empty() {
                                 failures = 0;
                                 if !send(LogEvent::Lines { lines }) {
@@ -918,7 +1032,7 @@ async fn follow_at(pace: Pace, mut source: impl Source, mut send: impl FnMut(Log
                     waiting = None;
                     // Candidates for how far the remembered run's lines were sent: the positions
                     // when streams were opened, and the current position.
-                    let sent: Vec<Option<Mark>> = std::mem::take(&mut opens)
+                    let positions: Vec<Option<Mark>> = std::mem::take(&mut opens)
                         .into_iter()
                         .chain([mark])
                         .collect();
@@ -932,7 +1046,8 @@ async fn follow_at(pace: Pace, mut source: impl Source, mut send: impl FnMut(Log
                     // Not a single line of the remembered run was sent. It was not opened, or the
                     // opened stream closed without delivering anything. In the latter case, unless
                     // that run wrote nothing, the opened stream already belonged to the next run.
-                    let opened_empty = sent.len() > 1 && sent.first() == Some(&mark);
+                    let opened_empty = positions.len() > 1 && positions.first() == Some(&mark);
+                    sent.forget_before(container.started);
                     let was_unopened = std::mem::replace(&mut unopened, true);
                     if unannounced.is_some() {
                         // It restarted again before the divider was sent. The previous run was not
@@ -948,7 +1063,15 @@ async fn follow_at(pace: Pace, mut source: impl Source, mut send: impl FnMut(Log
                         // run). Read the continuation of the sent lines from the previous run's
                         // log. If it cannot be read, report it with the next run's divider.
                         let lines = if readable {
-                            recover(&mut source, pace, from, &sent, container.started, false).await
+                            recover(
+                                &mut source,
+                                pace,
+                                from,
+                                &positions,
+                                container.started,
+                                false,
+                            )
+                            .await
                         } else {
                             None
                         };
@@ -975,9 +1098,15 @@ async fn follow_at(pace: Pace, mut source: impl Source, mut send: impl FnMut(Log
                         // nothing, so it is not reported.
                         let mut last = None;
                         if (was_unopened || opened_empty) && readable {
-                            let lines =
-                                recover(&mut source, pace, from, &sent, container.started, true)
-                                    .await;
+                            let lines = recover(
+                                &mut source,
+                                pace,
+                                from,
+                                &positions,
+                                container.started,
+                                true,
+                            )
+                            .await;
                             last = lines.as_ref().and_then(|lines| lines.last);
                             if !send_recovered(&mut send, lines, &mut missed) {
                                 return;
@@ -1069,7 +1198,7 @@ pub async fn read_previous(mut source: impl Source, mut send: impl FnMut(LogEven
     };
     let (mut skip, mut mark) = (None, None);
     while let Some(chunk) = chunks.next().await {
-        let (lines, error) = split_chunk(chunk, &mut skip, &mut mark);
+        let (lines, error) = split_chunk(chunk, |line| take(line, &mut skip, &mut mark));
         if !lines.is_empty() && !send(LogEvent::Lines { lines }) {
             return;
         }
@@ -1123,17 +1252,6 @@ pub async fn read_previous(mut source: impl Source, mut send: impl FnMut(LogEven
         }
     }
     send(LogEvent::End { error: None });
-}
-
-/// Position to open. If the last line sent is before the start of the run, read from the start of
-/// that run (with a line count limit). Otherwise re-read from the time of the last line sent and
-/// skip the sent lines.
-fn open_from(start: LogFrom, mark: Option<Mark>) -> LogFrom {
-    match (start, mark) {
-        (LogFrom::Start(time), Some(mark)) if mark.time < time => start,
-        (_, Some(mark)) => LogFrom::After(mark.time),
-        (_, None) => start,
-    }
 }
 
 /// Whether the last line sent is at or after started (the time the next run started). If so, lines
@@ -1276,22 +1394,21 @@ pub(crate) fn stamp(time: Timestamp) -> String {
 /// Splits an arrived batch into lines to send and a failure midway.
 fn split_chunk(
     chunk: Vec<std::io::Result<String>>,
-    skip: &mut Option<Mark>,
-    mark: &mut Option<Mark>,
+    mut take: impl FnMut(String) -> Option<LogLine>,
 ) -> (Vec<LogLine>, Option<std::io::Error>) {
     let mut lines = Vec::with_capacity(chunk.len());
     let mut error = None;
     for line in chunk {
         match line {
-            Ok(line) => lines.extend(take(line, skip, mark)),
+            Ok(line) => lines.extend(take(line)),
             Err(cause) => error = Some(cause),
         }
     }
     (lines, error)
 }
 
-/// Separates the time from an arrived line. Right after a re-read, None (skip) if it is the same as
-/// a sent line.
+/// Separates the time from an arrived line. In recover, which reads the previous run's log, None
+/// (skip) for the lines up to the sent one.
 fn take(line: String, skip: &mut Option<Mark>, mark: &mut Option<Mark>) -> Option<LogLine> {
     let (time, text) = split_time(line);
     if let (Some(until), Some(time)) = (skip.as_mut(), time) {
@@ -1311,6 +1428,32 @@ fn take(line: String, skip: &mut Option<Mark>, mark: &mut Option<Mark>) -> Optio
         // Read past the sent lines.
         *skip = None;
     }
+    Some(send_line(time, text, mark))
+}
+
+/// take for a followed stream. None (skip) if resent says the line was sent before or comes before
+/// the lines sent. A line without a time gives no clue, so it is always sent.
+fn take_followed(
+    line: String,
+    resent: &mut Option<Resent>,
+    sent: &mut Sent,
+    mark: &mut Option<Mark>,
+) -> Option<LogLine> {
+    let (time, text) = split_time(line);
+    if let Some(time) = time {
+        if resent
+            .as_mut()
+            .is_some_and(|resent| resent.skips(time, &text))
+        {
+            return None;
+        }
+        sent.record(time, &text);
+    }
+    Some(send_line(time, text, mark))
+}
+
+/// The line to send, advancing the mark to it.
+fn send_line(time: Option<Timestamp>, text: String, mark: &mut Option<Mark>) -> LogLine {
     if let Some(time) = time {
         *mark = Some(match *mark {
             Some(last) if last.time == time => Mark {
@@ -1320,10 +1463,10 @@ fn take(line: String, skip: &mut Option<Mark>, mark: &mut Option<Mark>) -> Optio
             _ => Mark { time, count: 1 },
         });
     }
-    Some(LogLine {
+    LogLine {
         time: time.map(stamp),
         text,
-    })
+    }
 }
 
 /// Separates the time at the start of a line (added by the API server) from the rest of the text.
@@ -1351,6 +1494,9 @@ mod tests {
     const T3: &str = "2026-12-06T10:00:03Z";
     const T4: &str = "2026-12-06T10:00:04Z";
     const T5: &str = "2026-12-06T10:00:05Z";
+    /// Whole seconds before T1 and T2, where re-reading starts.
+    const SEC0: &str = "2026-12-06T10:00:00Z";
+    const SEC1: &str = "2026-12-06T10:00:01Z";
 
     const FAST: Pace = Pace {
         idle: Duration::from_millis(50),
@@ -1563,7 +1709,7 @@ mod tests {
     }
 
     #[test]
-    fn when_cut_off_midway_re_reads_from_the_last_line_time_skips_sent_lines_and_continues() {
+    fn when_cut_off_midway_re_reads_from_before_the_newest_line_skips_sent_lines_and_continues() {
         let fake = Fake {
             opens: VecDeque::from([
                 Ok(Opened {
@@ -1608,7 +1754,7 @@ mod tests {
                 LogEvent::End { error: None },
             ]
         );
-        assert_eq!(from, [LogFrom::Tail, LogFrom::After(time(T2))]);
+        assert_eq!(from, [LogFrom::Tail, LogFrom::After(time(SEC1))]);
     }
 
     #[test]
@@ -1646,7 +1792,7 @@ mod tests {
             from,
             [
                 LogFrom::Tail,
-                LogFrom::After(time(T1)),
+                LogFrom::After(time(SEC0)),
                 LogFrom::Start(time(T4))
             ]
         );
@@ -2121,7 +2267,7 @@ mod tests {
             [
                 LogFrom::Tail,
                 LogFrom::Start(time(T3)),
-                LogFrom::After(time(T4))
+                LogFrom::After(time(T3))
             ]
         );
         assert_eq!(*previous_from.lock().unwrap(), [LogFrom::Start(time(T3))]);
@@ -2226,8 +2372,8 @@ mod tests {
             from,
             [
                 LogFrom::Tail,
-                LogFrom::After(time(T1)),
-                LogFrom::After(time(T4_5))
+                LogFrom::After(time(SEC0)),
+                LogFrom::After(time(T3))
             ]
         );
         assert_eq!(*previous_from.lock().unwrap(), [LogFrom::Tail]);
@@ -2291,7 +2437,7 @@ mod tests {
             [
                 LogFrom::Tail,
                 LogFrom::Start(time(T3)),
-                LogFrom::After(time(T4_5))
+                LogFrom::After(time(T3))
             ]
         );
     }
@@ -2576,7 +2722,7 @@ mod tests {
                 LogEvent::End { error: None },
             ]
         );
-        assert_eq!(from, [LogFrom::Tail, LogFrom::After(time(T1))]);
+        assert_eq!(from, [LogFrom::Tail, LogFrom::After(time(SEC0))]);
     }
 
     #[test]
@@ -2744,7 +2890,7 @@ mod tests {
                 LogEvent::End { error: None },
             ]
         );
-        assert_eq!(from, [LogFrom::Tail, LogFrom::After(time(T1))]);
+        assert_eq!(from, [LogFrom::Tail, LogFrom::After(time(SEC0))]);
     }
 
     #[test]
@@ -2787,8 +2933,8 @@ mod tests {
             from,
             [
                 LogFrom::Tail,
-                LogFrom::After(time(T1)),
-                LogFrom::After(time(T2))
+                LogFrom::After(time(SEC0)),
+                LogFrom::After(time(SEC1))
             ]
         );
     }
@@ -3001,7 +3147,7 @@ mod tests {
                 LogEvent::End { error: None },
             ]
         );
-        assert_eq!(from, [LogFrom::Tail, LogFrom::After(time(T1))]);
+        assert_eq!(from, [LogFrom::Tail, LogFrom::After(time(SEC0))]);
     }
 
     #[test]
@@ -3062,7 +3208,7 @@ mod tests {
                 LogEvent::End { error: None },
             ]
         );
-        assert_eq!(from, [LogFrom::Tail, LogFrom::After(time(T1))]);
+        assert_eq!(from, [LogFrom::Tail, LogFrom::After(time(SEC0))]);
     }
 
     #[test]
@@ -3261,6 +3407,222 @@ mod tests {
             })
         );
         assert_eq!(skip, None);
+    }
+
+    /// Follows one running run whose stream closes after each of reads, and returns the texts of
+    /// the lines sent.
+    fn texts_over_reads(reads: &[&[&str]]) -> Vec<String> {
+        let running = || running("c1", None);
+        let fake = Fake {
+            opens: reads.iter().map(|lines| opened(lines, false)).collect(),
+            containers: std::iter::repeat_with(running)
+                .take(reads.len())
+                .chain([finished("c1")])
+                .collect(),
+            ..Default::default()
+        };
+        run(fake)
+            .0
+            .into_iter()
+            .flat_map(|event| match event {
+                LogEvent::Lines { lines } => lines,
+                _ => Vec::new(),
+            })
+            .map(|line| line.text)
+            .collect()
+    }
+
+    #[test]
+    fn lines_out_of_time_order_are_sent_once_over_repeated_re_reads() {
+        let both: &[&str] = &[
+            "2026-12-06T10:00:01.500000200Z out",
+            "2026-12-06T10:00:01.500000100Z err",
+        ];
+        assert_eq!(texts_over_reads(&[both, both, both, both]), ["out", "err"]);
+    }
+
+    #[test]
+    fn an_unsent_line_older_than_the_last_sent_line_is_sent_on_re_read() {
+        let out = "2026-12-06T10:00:01.500000200Z out";
+        let err = "2026-12-06T10:00:01.500000100Z err";
+        assert_eq!(texts_over_reads(&[&[out], &[out, err]]), ["out", "err"]);
+    }
+
+    #[test]
+    fn lines_out_of_order_across_a_second_are_neither_repeated_nor_dropped() {
+        let out = "2026-12-06T10:00:02.000000100Z out";
+        let err = "2026-12-06T10:00:01.999999900Z err";
+        let texts = texts_over_reads(&[&[out], &[out, err], &[out, err]]);
+        assert_eq!(texts, ["out", "err"]);
+    }
+
+    #[test]
+    fn only_the_lines_beyond_the_number_sent_with_the_same_time_are_sent() {
+        let x = format!("{T1} x");
+        let y = format!("{T1} y");
+        let z = format!("{T1} z");
+        let texts = texts_over_reads(&[&[&x, &y], &[&x, &y, &z], &[&x, &y, &z]]);
+        assert_eq!(texts, ["x", "y", "z"]);
+    }
+
+    #[test]
+    fn older_lines_cut_off_from_the_first_read_do_not_appear_on_re_read() {
+        let first = format!("{T1} first");
+        let second = format!("{T2} second");
+        let again: &[&str] = &[
+            "2026-12-06T10:00:01.2Z older",
+            &format!("{T1} same time as the first"),
+            "2026-12-06T10:00:01.7Z newer than the first",
+            &first,
+            &second,
+            &format!("{T3} third"),
+        ];
+        let texts = texts_over_reads(&[&[&first, &second], again, again]);
+        assert_eq!(texts, ["first", "second", "third"]);
+    }
+
+    #[test]
+    fn older_lines_do_not_appear_after_the_first_line_sent_leaves_the_re_read_range() {
+        let first = format!("{T1} first");
+        let second = "2026-12-06T10:00:03.2Z second";
+        let again = ["2026-12-06T10:00:02.5Z hidden", second];
+        let texts = texts_over_reads(&[&[&first, second], &again]);
+        assert_eq!(texts, ["first", "second"]);
+    }
+
+    // The first line sent is not replaced by a later one, which can have the same time as a line
+    // that comes before it in the log.
+    #[test]
+    fn a_new_line_is_sent_after_the_first_line_sent_leaves_the_re_read_range() {
+        let first = format!("{T1} first");
+        let early = "2026-12-06T10:00:02.5Z early";
+        let newest = "2026-12-06T10:00:03.8Z newest";
+        let late = "2026-12-06T10:00:02.5Z late";
+        let new = "2026-12-06T10:00:02.5Z new";
+        let texts =
+            texts_over_reads(&[&[&first, early, newest, late], &[early, newest, late, new]]);
+        assert_eq!(texts, ["first", "early", "newest", "late", "new"]);
+    }
+
+    #[test]
+    fn a_sent_line_older_than_the_re_read_position_is_not_sent_again_if_delivered() {
+        let newest = "2026-12-06T10:00:03.8Z newest";
+        let older = format!("{T1} older");
+        let both: &[&str] = &[newest, &older];
+        assert_eq!(texts_over_reads(&[both, both]), ["newest", "older"]);
+    }
+
+    #[test]
+    fn newer_lines_are_sent_when_the_first_line_sent_is_gone_from_the_log() {
+        let first = format!("{T1} first");
+        let second = format!("{T2} second");
+        let third = format!("{T3} third");
+        let texts = texts_over_reads(&[&[&first, &second], &[&second, &third]]);
+        assert_eq!(texts, ["first", "second", "third"]);
+    }
+
+    #[test]
+    fn a_line_without_time_in_a_re_read_is_sent() {
+        let first = format!("{T1} first");
+        let texts = texts_over_reads(&[&[&first], &["plain line", &first]]);
+        assert_eq!(texts, ["first", "plain line"]);
+    }
+
+    #[test]
+    fn a_line_at_the_lower_limit_of_time_is_re_read_without_panicking() {
+        let line = format!("{} first", Timestamp::MIN);
+        assert_eq!(texts_over_reads(&[&[&line], &[&line]]), ["first"]);
+    }
+
+    #[test]
+    fn the_record_of_sent_lines_stays_within_the_re_read_range() {
+        let (mut sent, mut mark) = (Sent::default(), None);
+        let start = time(T1).as_millisecond();
+        // 100 lines per second, then the node's clock is set back by an hour.
+        for offset in [0, -3_600_000] {
+            for index in 0..1_000 {
+                let at = Timestamp::from_millisecond(start + offset + index * 10).unwrap();
+                let line = format!("{at} text");
+                assert!(take_followed(line, &mut None, &mut sent, &mut mark).is_some());
+                // At most the 1 second before the newest second, and that second.
+                assert!(sent.counts.len() <= 200, "{}", sent.counts.len());
+            }
+        }
+    }
+
+    #[test]
+    fn next_run_lines_in_the_same_second_as_the_previous_run_end_are_sent_once() {
+        let last = "2026-12-06T10:00:04.3Z last";
+        let first = format!("{T1} first");
+        let next: &[&str] = &[&format!("{T4_5} b"), &format!("{T5} c")];
+        let fake = Fake {
+            opens: VecDeque::from([
+                opened(&[&first, last], false),
+                // Previous run's log of c1.
+                opened(&[&first, last], false),
+                opened(next, false),
+                opened(next, false),
+            ]),
+            containers: VecDeque::from([
+                running("c1", Some(T1)),
+                running_after("c2", T4, "c1"),
+                running_after("c2", T4, "c1"),
+                finished("c2"),
+            ]),
+            ..Default::default()
+        };
+        let (events, from) = run(fake);
+        assert_eq!(
+            events,
+            [
+                lines(&[(T1, "first")]),
+                lines(&[("2026-12-06T10:00:04.3Z", "last")]),
+                restarted("2026-12-06T10:00:04.3Z"),
+                lines(&[(T4_5, "b")]),
+                lines(&[(T5, "c")]),
+                LogEvent::End { error: None },
+            ]
+        );
+        assert_eq!(
+            from,
+            [
+                LogFrom::Tail,
+                LogFrom::After(time(T3)),
+                LogFrom::After(time(T4))
+            ]
+        );
+    }
+
+    // The start time of the run in between was unknown, so the record was still kept.
+    #[test]
+    fn a_run_change_found_after_opening_forgets_the_lines_before_the_next_run() {
+        let fake = Fake {
+            opens: VecDeque::from([
+                opened(&[&format!("{T1} a")], false),
+                // Opened meaning c2, but c3 is already running.
+                opened(&[&format!("{T4} b")], false),
+                // Previous run's log of c2.
+                opened(&[&format!("{T3} x")], false),
+                opened(&[&format!("{T4} b")], false),
+            ]),
+            containers: VecDeque::from([
+                running("c1", Some(T1)),
+                running("c2", None),
+                running_after("c3", T4, "c2"),
+                running_after("c3", T4, "c2"),
+                finished("c3"),
+            ]),
+            ..Default::default()
+        };
+        let (_, from) = run(fake);
+        assert_eq!(
+            from,
+            [
+                LogFrom::Tail,
+                LogFrom::After(time(SEC0)),
+                LogFrom::Start(time(T4))
+            ]
+        );
     }
 
     #[test]
@@ -3903,14 +4265,13 @@ mod tests {
             assert!(all.iter().all(|line| line.time.is_some()));
 
             // Re-reading as if up to the 1st line had been sent, lines arrive from the 2nd.
-            let (mut skip, mut mark) = (None, None);
-            take(raw[0].clone(), &mut skip, &mut mark);
-            let mut skip = mark;
-            let from = mark.map_or(LogFrom::Tail, |mark| LogFrom::After(mark.time));
+            let (mut sent, mut mark) = (Sent::default(), None);
+            take_followed(raw[0].clone(), &mut None, &mut sent, &mut mark);
+            let (from, mut resent) = sent.reopen(LogFrom::Tail);
             let again = drain(source.open(from).await.unwrap()).await;
             let resumed: Vec<LogLine> = again
                 .into_iter()
-                .filter_map(|line| take(line, &mut skip, &mut mark))
+                .filter_map(|line| take_followed(line, &mut resent, &mut sent, &mut mark))
                 .collect();
             assert_eq!(resumed.first(), all.get(1));
 
@@ -3992,7 +4353,8 @@ mod tests {
                             .await
                             .expect("closes within 10 seconds");
                         let Some(chunk) = chunk else { break };
-                        let (read, error) = split_chunk(chunk, &mut skip, &mut mark);
+                        let (read, error) =
+                            split_chunk(chunk, |line| take(line, &mut skip, &mut mark));
                         assert!(error.is_none(), "{error:?}");
                         lines.extend(read);
                     }

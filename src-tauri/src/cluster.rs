@@ -2147,8 +2147,9 @@ pub(crate) fn with_query(
 pub enum LogFrom {
     /// From the last LOG_TAIL_LINES lines.
     Tail,
-    /// From the time of the last line sent (truncated to seconds). This re-reads the continuation
-    /// of the lines sent, so it is not cut by line count.
+    /// From the given time (truncated to seconds). Used to read the continuation of lines already
+    /// shown (following re-reads from shortly before the newest line sent) and to read from a
+    /// chosen time, so it is not cut by line count.
     After(k8s_openapi::jiff::Timestamp),
     /// From the time the container run started. Even for a long run, limited to the last
     /// LOG_TAIL_LINES lines.
