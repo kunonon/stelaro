@@ -1819,23 +1819,24 @@ fn send_progress(events: &TransferEvents, event: TransferEvent) {
 /// and a warning reporting what was skipped). So as not to conflict with cutting off
 /// (Transfer::stop), while holding the notice lock, check that it has not been cut off, move, and
 /// finish reporting. If cut off first, do not move. If cut off after moving, stop sends no notice.
+/// A notice returned by rename is added to the warning.
 fn place_download(
     events: &TransferEvents,
     cancelled: &AtomicBool,
     path: String,
-    rename: &dyn Fn() -> Result<(), String>,
+    rename: &dyn Fn() -> Result<Option<String>, String>,
     warning: Option<String>,
 ) -> Result<(), String> {
     let mut events = events.lock().unwrap();
     if events.is_none() || cancelled.load(Ordering::SeqCst) {
         return Err(CANCELLED.to_owned());
     }
-    rename()?;
+    let moved = rename()?;
     if let Some(events) = events.take() {
         let _ = events.send(TransferEvent::End {
             error: None,
             path: Some(path),
-            warning,
+            warning: transfer::notices([warning, moved]),
         });
     }
     Ok(())
@@ -2238,7 +2239,7 @@ fn start_download(
         let path = target.display().to_string();
         let place = {
             let (events, cancelled, path) = (events.clone(), cancelled.clone(), path.clone());
-            move |rename: &dyn Fn() -> Result<(), String>, warning: Option<String>| {
+            move |rename: &dyn Fn() -> Result<Option<String>, String>, warning: Option<String>| {
                 place_download(&events, &cancelled, path, rename, warning)
             }
         };
@@ -2379,7 +2380,7 @@ fn start_save(
                     &events,
                     &cancelled,
                     path.clone(),
-                    &|| folder.place(&target, job.only()),
+                    &|| folder.place(&target, job.only()).map(|()| None),
                     (!failures.is_empty()).then(|| failures.join("\n")),
                 )
             },
@@ -5821,7 +5822,7 @@ mod tests {
             let moved = AtomicBool::new(false);
             let rename = || {
                 moved.store(true, Ordering::SeqCst);
-                Ok(())
+                Ok(None)
             };
             // The text reporting what was skipped also arrives with where it was placed.
             let warning = Some("Skipped 1 special file: a/fifo".to_owned());
@@ -5849,11 +5850,38 @@ mod tests {
     }
 
     #[test]
+    fn a_notice_found_while_moving_is_added_to_the_successful_end() {
+        let (channel, received) = collecting::<TransferEvent>();
+        let events: TransferEvents = Arc::new(Mutex::new(Some(channel)));
+        let rename = || Ok(Some("Could not restore the permissions".to_owned()));
+        let warning = Some("Skipped 1 special file: a/fifo".to_owned());
+
+        place_download(
+            &events,
+            &AtomicBool::new(false),
+            "/dl/a".into(),
+            &rename,
+            warning,
+        )
+        .unwrap();
+
+        assert_eq!(
+            ends(&received),
+            vec![json!({
+                "kind": "end",
+                "error": null,
+                "path": "/dl/a",
+                "warning": "Skipped 1 special file: a/fifo\nCould not restore the permissions"
+            })]
+        );
+    }
+
+    #[test]
     fn after_cancelling_does_not_move_what_was_received_or_send_a_notice() {
         let moved = AtomicBool::new(false);
         let rename = || {
             moved.store(true, Ordering::SeqCst);
-            Ok(())
+            Ok(None)
         };
 
         // The cancellation had already reported the end first.

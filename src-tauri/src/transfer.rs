@@ -157,10 +157,39 @@ impl Drop for Scratch {
 }
 
 /// Removes the file or directory and returns whether it disappeared.
+/// Directories downloaded without write permission keep their contents from being removed, so when
+/// removing fails, the owner is given access to the directories inside and it is tried once more.
 fn remove(path: &Path) -> bool {
-    let _ = fs::remove_dir_all(path).or_else(|_| fs::remove_file(path));
+    let removed = fs::remove_dir_all(path).or_else(|_| fs::remove_file(path));
+    if removed.is_err() {
+        open_directories(path);
+        let _ = fs::remove_dir_all(path);
+    }
     path.symlink_metadata().is_err()
 }
+
+/// Gives the owner rwx on path and the directories under it. Links are neither followed nor
+/// changed, so nothing outside is affected.
+#[cfg(unix)]
+fn open_directories(path: &Path) {
+    use std::os::unix::fs::PermissionsExt;
+
+    let Ok(found) = path.symlink_metadata() else {
+        return;
+    };
+    if !found.is_dir() {
+        return;
+    }
+    let mode = found.permissions().mode() | 0o700;
+    // Before reading, since a directory without read permission cannot be listed.
+    let _ = fs::set_permissions(path, fs::Permissions::from_mode(mode));
+    for entry in fs::read_dir(path).into_iter().flatten().flatten() {
+        open_directories(&entry.path());
+    }
+}
+
+#[cfg(not(unix))]
+fn open_directories(_: &Path) {}
 
 /// The name prefix of download working directories. Restricts what is deleted from records to names
 /// with this prefix.
@@ -776,11 +805,52 @@ fn in_container(parent: &str, name: &str) -> String {
     }
 }
 
+/// Moves the extracted item to target. The return value is a notice about what could not be done
+/// after moving.
+/// Linux does not move a directory without write permission to another parent, so the owner is given
+/// access only while moving. The mode is restored through a handle opened before the move, so that
+/// it applies to the moved directory even if something else has taken its place at target.
+#[cfg(unix)]
+fn move_item(from: &Path, target: &Path) -> io::Result<Option<String>> {
+    use std::os::unix::fs::PermissionsExt;
+
+    let found = from.symlink_metadata()?;
+    let mode = found.permissions().mode() & 0o7777;
+    if !found.is_dir() || mode & 0o200 != 0 {
+        fs::rename(from, target)?;
+        return Ok(None);
+    }
+    fs::set_permissions(from, fs::Permissions::from_mode(mode | 0o700))?;
+    let moved = File::open(from)?;
+    fs::rename(from, target)?;
+    let restored = moved.set_permissions(fs::Permissions::from_mode(mode));
+    Ok(restored.err().map(|error| {
+        format!(
+            "Could not restore the permissions ({mode:03o}) of {}: {error}",
+            target.display()
+        )
+    }))
+}
+
+#[cfg(not(unix))]
+fn move_item(from: &Path, target: &Path) -> io::Result<Option<String>> {
+    fs::rename(from, target).map(|()| None)
+}
+
+/// Joins the notice texts, one per line. None if there are none.
+pub(crate) fn notices(texts: [Option<String>; 2]) -> Option<String> {
+    texts
+        .into_iter()
+        .flatten()
+        .reduce(|first, second| format!("{first}\n{second}"))
+}
+
 /// Extracts the received archive into a working directory and moves the result to target.
 /// Extraction is inside the working directory, so a failure midway is cleaned up by removing the
 /// working directory.
 /// place receives the move operation and the notice text (files that changed while reading, skipped
-/// items), decides whether to move and returns the result.
+/// items), decides whether to move and returns the result. The move operation returns a notice of its
+/// own, which is known only after moving.
 /// The caller passes it so that moving and reporting completion are one step and cannot disagree
 /// with an abort.
 /// changed is the text reporting files that changed while being read in the container. Notice texts
@@ -792,7 +862,10 @@ fn extract_to(
     target: &Path,
     changed: Option<String>,
     cancelled: Arc<AtomicBool>,
-    place: impl FnOnce(&dyn Fn() -> Result<(), String>, Option<String>) -> Result<(), String>,
+    place: impl FnOnce(
+        &dyn Fn() -> Result<Option<String>, String>,
+        Option<String>,
+    ) -> Result<(), String>,
 ) -> Result<(), String> {
     // Becoming unreadable because of an abort is also recorded as a cancellation. Wrapping it in a
     // failure message would look like a failure in the Operation Log.
@@ -846,17 +919,14 @@ fn extract_to(
             if target.symlink_metadata().is_ok() {
                 return Err(format!("{} already exists", target.display()));
             }
-            fs::rename(&extracted, target).map_err(|error| {
+            move_item(&extracted, target).map_err(|error| {
                 format!(
                     "failed to move the download to {}: {error}",
                     target.display()
                 )
             })
         },
-        [changed, skipped.warning()]
-            .into_iter()
-            .flatten()
-            .reduce(|first, second| format!("{first}\n{second}")),
+        notices([changed, skipped.warning()]),
     )
 }
 
@@ -1521,7 +1591,10 @@ pub async fn download(
     log: Arc<OperationLog>,
     cancelled: Arc<AtomicBool>,
     report: &(dyn Fn(TransferEvent) + Sync),
-    place: impl FnOnce(&dyn Fn() -> Result<(), String>, Option<String>) -> Result<(), String>
+    place: impl FnOnce(
+        &dyn Fn() -> Result<Option<String>, String>,
+        Option<String>,
+    ) -> Result<(), String>
     + Send
     + 'static,
 ) -> Result<(), String> {
@@ -2075,7 +2148,9 @@ pub(crate) mod tests {
         let target = directory.join("data");
 
         // Calls the given operation as is to move.
-        let move_it = |rename: &dyn Fn() -> Result<(), String>, _: Option<String>| rename();
+        let move_it = |rename: &dyn Fn() -> Result<Option<String>, String>, _: Option<String>| {
+            rename().map(|_| ())
+        };
 
         fs::create_dir(&scratch).unwrap();
         extract_to(
@@ -2145,7 +2220,9 @@ pub(crate) mod tests {
     fn when_the_extracted_item_is_a_link_places_nothing_and_shows_the_link_target() {
         let directory = workspace("extract-link");
         let scratch = directory.join(".scratch");
-        let move_it = |rename: &dyn Fn() -> Result<(), String>, _: Option<String>| rename();
+        let move_it = |rename: &dyn Fn() -> Result<Option<String>, String>, _: Option<String>| {
+            rename().map(|_| ())
+        };
         // Files of a mounted ConfigMap are relative links pointing under ..data. Absolute-path
         // links are shown as is.
         for (parent, link, expected) in [
@@ -2229,9 +2306,9 @@ pub(crate) mod tests {
             &directory.join("etc"),
             None,
             Arc::default(),
-            |rename: &dyn Fn() -> Result<(), String>, warning: Option<String>| {
+            |rename: &dyn Fn() -> Result<Option<String>, String>, warning: Option<String>| {
                 *warned.lock().unwrap() = warning;
-                rename()
+                rename().map(|_| ())
             },
         )
         .unwrap();
@@ -2628,6 +2705,158 @@ pub(crate) mod tests {
         drop(Scratch::new(nested.clone()));
         assert!(!file.exists());
         assert!(!nested.exists());
+        fs::remove_dir_all(&directory).unwrap();
+    }
+
+    #[cfg(unix)]
+    fn set_mode(path: &Path, mode: u32) {
+        use std::os::unix::fs::PermissionsExt;
+        fs::set_permissions(path, fs::Permissions::from_mode(mode)).unwrap();
+    }
+
+    #[cfg(unix)]
+    fn mode_of(path: &Path) -> u32 {
+        use std::os::unix::fs::PermissionsExt;
+        fs::metadata(path).unwrap().permissions().mode() & 0o7777
+    }
+
+    /// An archive of a folder that has a subfolder, neither of them writable.
+    #[cfg(unix)]
+    fn read_only_archive() -> Vec<u8> {
+        let mut builder = tar::Builder::new(Vec::new());
+        for (path, kind, mode) in [
+            ("lib/", EntryType::Directory, 0o555),
+            ("lib/sub/", EntryType::Directory, 0o555),
+            ("lib/sub/a", EntryType::Regular, 0o444),
+        ] {
+            let mut header = tar::Header::new_gnu();
+            header.set_entry_type(kind);
+            header.set_mode(mode);
+            header.set_size(0);
+            builder.append_data(&mut header, path, io::empty()).unwrap();
+        }
+        builder.into_inner().unwrap()
+    }
+
+    /// Extracts read_only_archive in scratch and moves it to target.
+    #[cfg(unix)]
+    fn place_read_only(directory: &Path, scratch: &Path, target: &Path) -> Result<(), String> {
+        let archive = directory.join("download.tar");
+        fs::write(&archive, read_only_archive()).unwrap();
+        fs::create_dir(scratch).unwrap();
+        extract_to(
+            &archive,
+            scratch,
+            ("/usr", "lib"),
+            target,
+            None,
+            Arc::default(),
+            |rename, _| {
+                assert_eq!(rename()?, None);
+                Ok(())
+            },
+        )
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_folder_without_write_permission_is_saved_with_its_mode() {
+        let directory = workspace("read-only-save");
+        let scratch = directory.join(".scratch");
+        let target = directory.join("lib");
+
+        place_read_only(&directory, &scratch, &target).unwrap();
+
+        assert_eq!(mode_of(&target), 0o555);
+        assert_eq!(mode_of(&target.join("sub")), 0o555);
+        assert!(target.join("sub/a").exists());
+        drop(Scratch::new(scratch.clone()));
+        assert!(!scratch.exists());
+        set_mode(&target, 0o755);
+        set_mode(&target.join("sub"), 0o755);
+        fs::remove_dir_all(&directory).unwrap();
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_folder_without_write_permission_leaves_no_work_area_when_the_move_fails() {
+        let directory = workspace("read-only-failed");
+        let scratch = directory.join(".scratch");
+
+        let refused = place_read_only(&directory, &scratch, &directory.join("missing/lib"));
+
+        let refused = refused.unwrap_err();
+        assert!(
+            refused.starts_with("failed to move the download to "),
+            "{refused}"
+        );
+        drop(Scratch::new(scratch.clone()));
+        assert!(!scratch.exists());
+        fs::remove_dir_all(&directory).unwrap();
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn work_areas_with_unwritable_folders_are_removed_on_drop_and_on_discard() {
+        let parent = workspace("read-only-areas");
+        let outside = workspace("read-only-areas-outside");
+        let opened = Workspace::open(&parent).unwrap();
+        let fill = |path: &Path| {
+            for mode in [0o555, 0o111, 0o000] {
+                let folder = path.join(format!("out/{mode:o}"));
+                fs::create_dir_all(folder.join("sub")).unwrap();
+                fs::write(folder.join("sub/a"), "a").unwrap();
+                set_mode(&folder.join("sub"), mode);
+                set_mode(&folder, mode);
+            }
+        };
+
+        let dropped = outside.join(format!("{DOWNLOAD_PREFIX}dropped"));
+        fill(&dropped);
+        drop(opened.record_download(1, dropped.clone()));
+        assert!(!dropped.exists());
+        assert!(!opened.directory.join("download-1").exists());
+
+        let discarded = outside.join(format!("{DOWNLOAD_PREFIX}discarded"));
+        fill(&discarded);
+        let scratch = opened.record_download(2, discarded.clone());
+        opened.discard();
+        assert!(!discarded.exists());
+        assert!(!opened.directory.exists());
+        drop(scratch);
+        fs::remove_dir_all(&parent).unwrap();
+        fs::remove_dir_all(&outside).unwrap();
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn removing_a_work_area_changes_nothing_behind_links_that_point_outside() {
+        use std::os::unix::fs::symlink;
+
+        let directory = workspace("read-only-links");
+        let folder = directory.join("folder");
+        let file = directory.join("file");
+        fs::create_dir(&folder).unwrap();
+        fs::write(folder.join("kept"), "kept").unwrap();
+        fs::write(&file, "file").unwrap();
+        set_mode(&folder, 0o555);
+        set_mode(&file, 0o444);
+        let scratch = directory.join(".scratch");
+        let locked = scratch.join("out");
+        fs::create_dir_all(&locked).unwrap();
+        symlink(&folder, locked.join("folder")).unwrap();
+        symlink(&file, locked.join("file")).unwrap();
+        // Makes the first removal fail, so that permissions are changed.
+        set_mode(&locked, 0o555);
+
+        drop(Scratch::new(scratch.clone()));
+
+        assert!(!scratch.exists());
+        assert_eq!(mode_of(&folder), 0o555);
+        assert_eq!(mode_of(&file), 0o444);
+        assert_eq!(fs::read_to_string(folder.join("kept")).unwrap(), "kept");
+        assert_eq!(fs::read_to_string(&file).unwrap(), "file");
+        set_mode(&folder, 0o755);
         fs::remove_dir_all(&directory).unwrap();
     }
 
