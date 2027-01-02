@@ -11,6 +11,8 @@ export interface ExtraColumn {
   // The text used when copying the table. Graphics such as bars are turned into text.
   text: (row: ResourceRow) => string
   // The value used for sorting. Rows without a value (null) go last regardless of direction.
+  // The list keeps its order while this is the same function, so when values can change, pass a new
+  // function.
   sortValue: (row: ResourceRow) => number | string | null
   // The text announced while the value is first being read. The heading shows "Reading…". Columns
   // with the same text are read only once.
