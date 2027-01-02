@@ -140,6 +140,42 @@ it("numbers within text are compared as numbers", () => {
   expect(sorted(["10/10", "2/3"])).toEqual(["2/3", "10/10"])
 })
 
+it("sorts text in the same order as localeCompare with numeric, keeping the order of equal values", () => {
+  const texts = [
+    "web-10",
+    "web-2",
+    "",
+    "Web-2",
+    "web-02",
+    "api",
+    "API",
+    "web-2",
+    "éclair",
+    "eclair",
+    "a_b",
+    "a-b",
+    "",
+    "10.0.0.10",
+    "10.0.0.9",
+  ]
+  // Each row remembers where it was, so that rows with equal values can be told apart.
+  const rows = texts.map((text, at) => ({ text, at }))
+  const expected = (descending: boolean) => [
+    ...rows
+      .filter(({ text }) => text !== "")
+      .sort((a, b) => {
+        const order = a.text.localeCompare(b.text, undefined, { numeric: true })
+        return descending ? -order : order
+      }),
+    ...rows.filter(({ text }) => text === ""),
+  ]
+
+  for (const descending of [false, true])
+    expect(sortRows(rows, ({ text }) => text, descending)).toEqual(
+      expected(descending),
+    )
+})
+
 it("each press of a header cycles ascending, descending, unsorted", () => {
   const ascending = nextSort(null, "Age")
   expect(ascending).toEqual({ column: "Age", descending: false })

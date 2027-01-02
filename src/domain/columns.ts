@@ -169,6 +169,9 @@ export function nextSort(current: Sort | null, column: string): Sort | null {
   return current.descending ? null : { column, descending: true }
 }
 
+// Reused because localeCompare with options builds a collator on every comparison.
+const collator = new Intl.Collator(undefined, { numeric: true })
+
 // Returns a sorted copy of the rows. In text, embedded numbers are compared as numbers (web-2 comes
 // before web-10, and 2 before 13).
 // Numbers come before text (reversed in descending order, where text comes first).
@@ -188,7 +191,7 @@ export function sortRows<T>(
         ? -1
         : typeof b === "number"
           ? 1
-          : a.localeCompare(b, undefined, { numeric: true })
+          : collator.compare(a, b)
   return rows
     .map((row) => ({ row, value: keyOf(row) }))
     .sort((a, b) => {

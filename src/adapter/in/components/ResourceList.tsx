@@ -212,6 +212,9 @@ interface ResourceListProps
 
 const NO_QUERY: Query = { type: "all" }
 
+// One array for every render, so that the sorted order is not recalculated.
+const NO_ROWS: readonly ResourceRow[] = []
+
 // Mark added after the name. If only a column that is not shown changed, also write that column's
 // name. Text and border use the row color so that it is readable on colored rows.
 function RowMarkLabel({
@@ -262,7 +265,7 @@ export function ResourceList({
   extraColumns = [],
   noMatchesText,
   unfinished = false,
-  goneRows: removed = [],
+  goneRows: removed = NO_ROWS,
   annotations,
   labelRows,
   markOf = () => null,
@@ -362,24 +365,38 @@ export function ResourceList({
   // Do not sort by a hidden column (what the order is based on would become invisible).
   const sorted = sort && columns.includes(sort.column) ? sort : null
   const isGone = (row: ResourceRow) => markOf(row)?.state === "gone"
-  const all =
-    goneRows.length === 0
-      ? (table?.rows ?? [])
-      : insertRows(table?.rows ?? [], goneRows)
-  const rows =
-    table && sorted
-      ? sortRows(
-          all,
-          (row) => {
-            const column = added.get(sorted.column)
-            // Usage and the like are looked up by name, so the values of another Pod recreated with
-            // the same name would be attached to the disappeared row.
-            if (column) return isGone(row) ? null : column.sortValue(row)
-            return sortValue(cellText(table, row, sorted.column))
-          },
-          sorted.descending,
-        )
-      : all
+  const all = useMemo(
+    () =>
+      goneRows.length === 0
+        ? (table?.rows ?? NO_ROWS)
+        : insertRows(table?.rows ?? NO_ROWS, goneRows),
+    [table, goneRows],
+  )
+  // Sorting is repeated only when what the order depends on changes, not on every render.
+  const sortColumn = sorted?.column
+  const descending = sorted?.descending === true
+  const sortBy =
+    sortColumn === undefined ? undefined : added.get(sortColumn)?.sortValue
+  // Only added columns leave disappeared rows without a value. Which rows have disappeared can
+  // change while the table stays the same, and markOf is a new function on every render, so their
+  // keys are compared as text.
+  const goneKeys = sortBy
+    ? JSON.stringify(all.filter(isGone).map(({ key }) => key))
+    : "[]"
+  const rows = useMemo(() => {
+    if (!table || sortColumn === undefined) return all
+    const gone = new Set<string>(JSON.parse(goneKeys))
+    return sortRows(
+      all,
+      (row) => {
+        if (!sortBy) return sortValue(cellText(table, row, sortColumn))
+        // Usage and the like are looked up by name, so the values of another Pod recreated with
+        // the same name would be attached to the disappeared row.
+        return gone.has(row.key) ? null : sortBy(row)
+      },
+      descending,
+    )
+  }, [table, all, sortColumn, descending, sortBy, goneKeys])
   const itemOf = (row: ResourceRow) =>
     picking && !isGone(row) ? picking.itemOf(row) : null
   const pickOrder = () => rows.map(itemOf)

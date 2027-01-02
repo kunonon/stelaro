@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useMemo, useState } from "react"
 import {
   type ReadList,
   useListChanges,
@@ -18,6 +18,18 @@ export interface ComparedCounts {
   added: number
   gone: number
 }
+
+const NO_ROWS: ResourceRow[] = []
+
+// The disappeared rows that match the search.
+const matching = (
+  table: ResourceTable | null,
+  filter: (table: ResourceTable) => ResourceTable,
+  rows: ResourceRow[],
+): ResourceRow[] =>
+  table === null || rows.length === 0
+    ? NO_ROWS
+    : filter({ ...table, rows, truncated: false }).rows
 
 // Shows the list compared with the baseline point. Handles narrowing to only the differing rows and
 // keeping disappeared rows in the list. shown is the table to display (after search filtering and
@@ -43,10 +55,6 @@ export function useListComparison(
   const from = changes.baseline?.from ?? null
   if (narrowedTo !== null && narrowedTo !== from) setNarrowedTo(null)
   const baseline = paused ? null : changes.baseline
-  const matching = (rows: ResourceRow[]) =>
-    list.table === null || rows.length === 0
-      ? []
-      : filter({ ...list.table, rows, truncated: false }).rows
   const rows = shown?.rows ?? []
   const diff: ListDiff | null = baseline?.diff ?? null
   const changed = diff ? rows.filter(({ key }) => diff.changed.has(key)) : []
@@ -54,14 +62,27 @@ export function useListComparison(
   // If the contents just before disappearing are known, shows those, not the contents at the
   // baseline point.
   const lost = matching(
+    list.table,
+    filter,
     (diff?.gone ?? []).map((row) => changes.gone.get(row.key)?.row ?? row),
   )
   const narrowed = diff !== null && narrowedTo === from
-  // Rows that disappeared while watching are kept only in the Pod list.
-  const kept =
-    paused || !isSameKind(list.kind, POD_KIND)
-      ? []
-      : matching([...changes.gone.values()].map(({ row }) => row))
+  // Rows that disappeared while watching are kept only in the Pod list. The same array is returned
+  // until they change, so that the list is not sorted again on every render.
+  const keeps = !paused && isSameKind(list.kind, POD_KIND)
+  const { gone } = changes
+  const { table: read } = list
+  const kept = useMemo(
+    () =>
+      keeps
+        ? matching(
+            read,
+            filter,
+            [...gone.values()].map(({ row }) => row),
+          )
+        : NO_ROWS,
+    [keeps, gone, filter, read],
+  )
   const goneKeys = new Set((narrowed ? lost : kept).map(({ key }) => key))
   return {
     ...changes,
