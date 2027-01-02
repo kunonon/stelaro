@@ -237,6 +237,8 @@ it.each([
   "TOKEN: {",
   "TOKEN: |\n ",
   "token:\n\n",
+  '"token":\n "a": ',
+  '"token":\n ["a"], ',
 ])("finishes quickly for many repeated %j", (part) => {
   const text = part.repeat(Math.ceil(200_000 / part.length))
   const start = performance.now()

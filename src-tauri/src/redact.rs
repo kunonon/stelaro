@@ -304,6 +304,9 @@ static TIME: LazyLock<Regex> = LazyLock::new(|| {
 static OPENS_BLOCK: LazyLock<Regex> =
     LazyLock::new(|| compiled(r"^[ \t]*(?:[|>][+\-0-9]*[ \t]*)?"));
 static FRAME: LazyLock<Regex> = LazyLock::new(|| compiled(r"^at .*?(?:\(|:[0-9])"));
+/// The same after value_end took its "at" as the value of a quoted name.
+static MASKED_FRAME: LazyLock<Regex> =
+    LazyLock::new(|| compiled(&format!(r"^{HIDDEN} .*?(?:\(|:[0-9])")));
 
 struct Line {
     start: usize,
@@ -397,6 +400,8 @@ fn blocks(text: &str, mut names: Vec<Named>, hidden: &[Span], quoted: &[Span]) -
             continue;
         };
         let starts = !*lost && at <= *lead;
+        // Where the bracket found for this name closes.
+        let mut closes = None;
         let closed = match bytes.get(value) {
             Some(b'[') => Some(&mut squared),
             Some(b'{') => Some(&mut braced),
@@ -415,6 +420,7 @@ fn blocks(text: &str, mut names: Vec<Named>, hidden: &[Span], quoted: &[Span]) -
                 || matches!(before, Some(b'{' | b'[' | b','))
             {
                 *closed = closing(text, value);
+                closes = Some(*closed);
                 found.push(added(value, *closed));
             }
         }
@@ -463,14 +469,30 @@ fn blocks(text: &str, mut names: Vec<Named>, hidden: &[Span], quoted: &[Span]) -
         if !written && FRAME.is_match(value) {
             continue;
         }
-        // "password": with the value on the next line is left to value_end. Not when that line
-        // starts with the time, which value_end would take as the value.
+        // "password": with the value on the next line is left to value_end if that value is all
+        // there is: a comma or a closing bracket follows it, or nothing more is indented below the
+        // name. Otherwise it is a nested name ("stripe": …) or the first line of the value.
+        // value_end would take the time as the value if the line starts with it.
+        let mut covered = 0;
         if !written
             && first.content == first.start
             && matches!(bytes[at], b'"' | b'\'')
             && (value.starts_with(['"', '\'', '\\', '[', '{']) || value.starts_with(HIDDEN))
         {
-            continue;
+            if MASKED_FRAME.is_match(value) {
+                continue;
+            }
+            let end = match (value.starts_with(['[', '{']), closes) {
+                (true, Some(closes)) => text.len().min(closes + 1),
+                // A bracket inside a range already found is masked with it.
+                (true, None) => continue,
+                (false, _) => value_end(text, first.first),
+            };
+            let rest = text[end..].trim_start_matches([' ', '\t']);
+            if rest.is_empty() || rest.starts_with([',', '}', ']']) {
+                continue;
+            }
+            covered = text.len() - rest.len();
         }
         let mut last = first.end;
         let mut next = Line::after(text, last);
@@ -480,6 +502,9 @@ fn blocks(text: &str, mut names: Vec<Named>, hidden: &[Span], quoted: &[Span]) -
         }
         if bytes[last - 1] == b'\r' {
             last -= 1;
+        }
+        if last <= covered {
+            continue;
         }
         found.push(added(if written { start } else { first.first }, last));
         indented = last;
@@ -940,6 +965,8 @@ mod tests {
             "TOKEN: {",
             "TOKEN: |\n ",
             "token:\n\n",
+            "\"token\":\n \"a\": ",
+            "\"token\":\n [\"a\"], ",
             "Cookie:[",
         ] {
             redact_text(&part.repeat(200_000 / part.len()));

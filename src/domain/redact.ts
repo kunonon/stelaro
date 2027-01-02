@@ -200,6 +200,8 @@ const LEAD = /(?:[ \t"'\\]|-(?=[ \t]))*/y
 const OPENS_BLOCK = /[ \t]*(?=(?:[|>][+\-\d]*[ \t]*)?(?:#|\r?\n|\r?$))/y
 const ITEM = /-(?=[ \t\r\n]|$)/y
 const FRAME = /at [^\n]*?(?:\(|:\d)/y
+// The same after VALUE took its "at" as the value of a quoted name.
+const MASKED_FRAME = /<hidden> [^\n]*?(?:\(|:\d)/y
 const NEXT_VALUE = /["'\\[{]|<hidden>/y
 
 const matchEnd = (pattern: RegExp, text: string, at: number) => {
@@ -268,6 +270,8 @@ function blocks(
     }
     const starts = !lost && at <= lead
     const open = text[value]
+    // Where the bracket found for this name closes.
+    let closes = -1
     if ((open === "[" || open === "{") && value >= closedUntil[open]) {
       let before = at - 1
       while (before >= 0 && ` \t"'\\`.includes(text[before])) before -= 1
@@ -277,9 +281,9 @@ function blocks(
         text[value - 1] === ":" ||
         "{[,".includes(text[before] || " ")
       ) {
-        const end = closing(text, value)
-        found.push({ start: value, end, added: true })
-        closedUntil[open] = end
+        closes = closing(text, value)
+        found.push({ start: value, end: closes, added: true })
+        closedUntil[open] = closes
       }
     }
     if (colon < indentedUntil || colon > line.end || !(strong || starts))
@@ -294,28 +298,45 @@ function blocks(
         ? at - line.content
         : line.first - line.content
     if (after === undefined) after = lineAfter(text, line)
-    let last: Line | null = null
-    for (let next = after; next; next = lineAfter(text, next)) {
+    const below = (next: Line) => {
       const width = next.first - next.content
       // A list can be written at the same column as its name.
-      const item =
-        !marked && width === column && matchEnd(ITEM, text, next.first) >= 0
-      if (width <= column && !item) break
-      last = next
+      return (
+        width > column ||
+        (!marked && width === column && matchEnd(ITEM, text, next.first) >= 0)
+      )
     }
-    if (!after || !last) continue
+    if (!after || !below(after)) continue
     // A stack trace after "SomeTokenException:" is not a value.
     if (!written && matchEnd(FRAME, text, after.first) >= 0) continue
-    // "password": with the value on the next line is left to VALUE. Not when that line starts with
-    // the time, which VALUE would take as the value.
+    // "password": with the value on the next line is left to VALUE if that value is all there is: a
+    // comma or a closing bracket follows it, or nothing more is indented below the name. Otherwise
+    // it is a nested name ("stripe": …) or the first line of the value. VALUE would take the time as
+    // the value if the line starts with it.
+    let covered = -1
     if (
       !written &&
       after.content === after.start &&
       `"'`.includes(text[at]) &&
       matchEnd(NEXT_VALUE, text, after.first) >= 0
+    ) {
+      if (matchEnd(MASKED_FRAME, text, after.first) >= 0) continue
+      const bracket = "[{".includes(text[after.first])
+      // A bracket inside a range already found is masked with it.
+      if (bracket && closes < 0) continue
+      const valueEnd = bracket ? closes + 1 : matchEnd(VALUE, text, after.first)
+      covered = matchEnd(INDENT, text, Math.max(valueEnd, after.first))
+      if (covered >= text.length || ",}]".includes(text[covered])) continue
+    }
+    let last = after
+    for (
+      let next = lineAfter(text, last);
+      next && below(next);
+      next = lineAfter(text, next)
     )
-      continue
+      last = next
     const end = text[last.end - 1] === "\r" ? last.end - 1 : last.end
+    if (end <= covered) continue
     found.push({ start: written ? start : after.first, end, added: true })
     indentedUntil = end
   }
